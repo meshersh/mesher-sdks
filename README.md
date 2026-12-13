@@ -8,7 +8,7 @@ hooks in Rust, and the WIT interface a connector implements.
 | [`crates/mesher-sdk`](crates/mesher-sdk) | Guest SDK: write a connector or workflow as a `wasm32-wasip2` component. |
 | [`crates/mesher-sdk-macros`](crates/mesher-sdk-macros) | `manifest!` and `skills!`: check `manifest.json` and skills at build time and embed them in the component. |
 | [`crates/mesher-manifest`](crates/mesher-manifest) | The manifest rules. The host runs the same ones, so a manifest that compiles is one the host accepts. |
-| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Write webhook hooks: WASI preview1 commands that run on mesher.sh and AgentRQ alike. The hooks themselves, the `generic` one mesher.sh embeds included, live in [agentrq/mesher-hooks](https://github.com/agentrq/mesher-hooks). |
+| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Write webhook hooks: WASI preview1 commands that run on mesher.sh and AgentRQ alike. The hooks themselves, the `generic` one mesher.sh embeds included, live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
 | [`crates/mesher-sdk/wit`](crates/mesher-sdk/wit) | `mesher:connector`, the world a connector implements, with the WASI 0.2.12 packages it uses. It ships inside `mesher-sdk`. |
 
 ## Use
@@ -23,7 +23,7 @@ mesher-hook-sdk = "0.6"   # webhook hooks
 
 `mesher-sdk-macros` and `mesher-manifest` come with `mesher-sdk`. To build
 against an unreleased commit, depend on this repository instead:
-`mesher-sdk = { git = "https://github.com/agentrq/mesher-sdks" }`.
+`mesher-sdk = { git = "https://github.com/meshersh/mesher-sdks" }`.
 
 ## Develop
 
