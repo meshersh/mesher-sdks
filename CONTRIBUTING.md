@@ -5,24 +5,24 @@ three forms, and none of them is a code pull request:
 
 | Your intent | What to do |
 |---|---|
-| **Bug report or security issue** | [Open a GitHub issue](https://github.com/agentrq/mesher-sdks/issues/new). No PR. |
+| **Bug report or security issue** | [Open a GitHub issue](https://github.com/meshersh/mesher-sdks/issues/new). No PR. |
 | **Feature request** | Open an issue that says what you want and why. |
 | **Change to the WIT or the manifest rules** | Open an issue describing the change; these touch every connector and the host, so they are decided in the issue first. |
 
 If we agree on a change, we write the code ourselves. When we do ask you for a
 pull request, it is made under the
-[Contributor License Agreement](https://github.com/agentrq/mesher/blob/main/CLA.md):
+[Contributor License Agreement](https://github.com/meshersh/mesher/blob/main/CLA.md):
 on your first one a bot asks you to sign it, which you do by commenting
 
 > I have read the CLA Document and I hereby sign the CLA
 
 You sign once, for every repository in the
-[agentrq](https://github.com/agentrq) organization.
+[meshersh](https://github.com/meshersh) organization.
 
 Building a **connector, workflow or hook** with these SDKs is not a
 contribution to this repository and needs nothing from us: no permission, no
 review and no registry. Publish it from your own repository, as the
-[mesher README](https://github.com/agentrq/mesher#publishing-a-connector)
+[mesher README](https://github.com/meshersh/mesher#publishing-a-connector)
 describes.
 
 ## Why we work this way
@@ -84,15 +84,15 @@ workflow still does the upload:
    account that should own the crates: expiry 7 days, scopes `publish-new` and
    `publish-update`, crates `mesher-*`.
 2. Store it as the repository secret `CRATES_IO_BOOTSTRAP_TOKEN`:
-   `gh secret set CRATES_IO_BOOTSTRAP_TOKEN -R agentrq/mesher-sdks`.
+   `gh secret set CRATES_IO_BOOTSTRAP_TOKEN -R meshersh/mesher-sdks`.
 3. Push the release tag. While the secret is set, `release.yml` publishes with
    it and skips the OIDC exchange (the run carries a warning saying so).
 4. For each new crate on crates.io: Settings > Trusted Publishing > Add:
-   GitHub, repository `agentrq/mesher-sdks`, workflow `release.yml`, no
-   environment. Then `cargo owner --add github:agentrq:<team> <crate>`, so
+   GitHub, repository `meshersh/mesher-sdks`, workflow `release.yml`, no
+   environment. Then `cargo owner --add github:meshersh:<team> <crate>`, so
    the crate does not depend on one person's account.
 5. Delete the secret (`gh secret delete CRATES_IO_BOOTSTRAP_TOKEN -R
-   agentrq/mesher-sdks`) and revoke the token. Every release after that
+   meshersh/mesher-sdks`) and revoke the token. Every release after that
    uses trusted publishing alone.
 
 By hand instead: `cargo login` with the same token, then `scripts/publish.sh`

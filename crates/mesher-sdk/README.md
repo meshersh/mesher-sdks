@@ -38,7 +38,7 @@ unit-tested with `cargo test`.
 The crate carries the WIT world a connector implements
 (`mesher:connector`, in [`wit/`](wit)) with the WASI 0.2.12 packages it uses.
 
-[agentrq/mesher-templates](https://github.com/agentrq/mesher-templates) has
+[meshersh/mesher-templates](https://github.com/meshersh/mesher-templates) has
 ready-to-copy connectors (API key, OAuth 2.0, workflows, files, skills).
 
 ## Licence
