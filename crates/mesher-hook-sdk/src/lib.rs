@@ -4,16 +4,16 @@
 
 //! Write webhook hooks in Rust.
 //!
-//! A hook is a WASI preview1 command (`wasm32-wasip1`) that a host (mesher.sh
-//! or `AgentRQ`) runs when a request reaches one of its URLs. It is run two
-//! ways, and answers with JSON on stdout:
+//! A hook is a WASI preview1 command (`wasm32-wasip1`) that mesher.sh runs
+//! when a request reaches one of its URLs. It is run two ways, and answers with JSON on stdout:
 //!
 //! - `hook manifest`: what it is — its name, version, the inputs a
 //!   registration gives it (its webhook secret, say) and the events it writes;
 //! - `hook handle`: one request, read as JSON on stdin ([`HandleInput`]). It
 //!   checks the request (a signature against the secret, usually), and
 //!   answers whether it accepts it and the events it becomes ([`Output`]),
-//!   each carrying the body as the service sent it.
+//!   each carrying the body as the service sent it and, optionally, a key
+//!   against duplicates.
 //!
 //! A hook cannot reach the network, the files or the environment; it has the
 //! clock, randomness, 32 MiB of memory and 250 ms.
@@ -348,10 +348,6 @@ pub struct EventOut {
     /// at most 255 bytes.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dedup_key: String,
-    /// A one-line name for the event, such as `Jira issue ABC-1234`, that a
-    /// task's title may take: at most [`MAX_SUBJECT_LENGTH`] characters.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub subject: String,
     /// What it carries: the request's body as the service sent it,
     /// usually [`Request::body_json`], for the tools and workflows the
     /// host's routes call to read and decide on.
@@ -366,7 +362,6 @@ impl EventOut {
         Self {
             name: name.into(),
             dedup_key: String::new(),
-            subject: String::new(),
             payload,
         }
     }
@@ -375,14 +370,6 @@ impl EventOut {
     #[must_use]
     pub fn dedup_key(mut self, key: impl Into<String>) -> Self {
         self.dedup_key = key.into();
-        self
-    }
-
-    /// With the subject `text`, made one line of at most
-    /// [`MAX_SUBJECT_LENGTH`] characters by [`subject`].
-    #[must_use]
-    pub fn subject(mut self, text: &str) -> Self {
-        self.subject = subject(text);
         self
     }
 }
@@ -509,23 +496,6 @@ pub fn valid_hmac_sha256(secret: &[u8], message: &[u8], signature: &str) -> bool
             hmac_sha256_hex(secret, message).as_bytes(),
             signature.to_ascii_lowercase().as_bytes(),
         )
-}
-
-/// The longest subject a host takes, in characters.
-pub const MAX_SUBJECT_LENGTH: usize = 76;
-
-/// `text` as an event's subject: its runs of whitespace, line breaks
-/// included, made single spaces, and cut to [`MAX_SUBJECT_LENGTH`]
-/// characters, ending in `…` when it was cut.
-#[must_use]
-pub fn subject(text: &str) -> String {
-    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if words.chars().count() <= MAX_SUBJECT_LENGTH {
-        return words;
-    }
-    let mut cut: String = words.chars().take(MAX_SUBJECT_LENGTH - 1).collect();
-    cut.push('…');
-    cut
 }
 
 /// An SVG image as a manifest's icon.

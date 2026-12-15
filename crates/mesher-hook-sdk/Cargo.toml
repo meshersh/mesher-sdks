@@ -1,6 +1,6 @@
 [package]
 name = "mesher-hook-sdk"
-description = "Write webhook hooks in Rust: WASI preview1 commands that run on mesher.sh and AgentRQ alike."
+description = "Write webhook hooks in Rust: WASI preview1 commands that mesher.sh runs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
