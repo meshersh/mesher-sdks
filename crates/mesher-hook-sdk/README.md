@@ -3,7 +3,8 @@
 Write webhook hooks in Rust. A hook is a WASI preview1 command
 (`wasm32-wasip1`) that a host ([mesher.sh](https://mesher.sh) or AgentRQ)
 runs when a request reaches one of its URLs: it checks the request, usually a
-signature against a secret, and turns it into events.
+signature against a secret, and turns it into events, each carrying the body
+as the service sent it for the host's tools and workflows to read.
 
 ```toml
 [dependencies]
