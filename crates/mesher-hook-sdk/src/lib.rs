@@ -12,7 +12,8 @@
 //!   registration gives it (its webhook secret, say) and the events it writes;
 //! - `hook handle`: one request, read as JSON on stdin ([`HandleInput`]). It
 //!   checks the request (a signature against the secret, usually), and
-//!   answers whether it accepts it and the events it becomes ([`Output`]).
+//!   answers whether it accepts it and the events it becomes ([`Output`]),
+//!   each carrying the body as the service sent it.
 //!
 //! A hook cannot reach the network, the files or the environment; it has the
 //! clock, randomness, 32 MiB of memory and 250 ms.
@@ -337,15 +338,6 @@ impl HandleInput {
     }
 }
 
-/// A question an agent may have about an event, answered up front.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Faq {
-    /// The question.
-    pub q: String,
-    /// Its answer.
-    pub a: String,
-}
-
 /// One event a hook writes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -360,12 +352,11 @@ pub struct EventOut {
     /// task's title may take: at most [`MAX_SUBJECT_LENGTH`] characters.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub subject: String,
-    /// What it carries.
+    /// What it carries: the request's body as the service sent it,
+    /// usually [`Request::body_json`], for the tools and workflows the
+    /// host's routes call to read and decide on.
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub payload: Value,
-    /// Questions answered up front: at most 20.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub faq: Vec<Faq>,
 }
 
 impl EventOut {
@@ -377,7 +368,6 @@ impl EventOut {
             dedup_key: String::new(),
             subject: String::new(),
             payload,
-            faq: Vec::new(),
         }
     }
 
@@ -393,16 +383,6 @@ impl EventOut {
     #[must_use]
     pub fn subject(mut self, text: &str) -> Self {
         self.subject = subject(text);
-        self
-    }
-
-    /// With the question `q` answered `a`.
-    #[must_use]
-    pub fn faq(mut self, q: impl Into<String>, a: impl Into<String>) -> Self {
-        self.faq.push(Faq {
-            q: q.into(),
-            a: a.into(),
-        });
         self
     }
 }

@@ -142,16 +142,13 @@ fn a_request_reads_its_headers_query_and_body() {
 
 #[test]
 fn outputs_say_what_became_of_a_request() {
-    let event = EventOut::new("received", json!({ "n": 1 }))
-        .dedup_key("k")
-        .faq("Who?", "Me");
+    let event = EventOut::new("received", json!({ "n": 1 })).dedup_key("k");
     assert_eq!(
         serde_json::to_value(Output::accept(vec![event])).unwrap(),
         json!({
             "accept": true,
             "events": [{
-                "name": "received", "dedupKey": "k", "payload": { "n": 1 },
-                "faq": [{ "q": "Who?", "a": "Me" }]
+                "name": "received", "dedupKey": "k", "payload": { "n": 1 }
             }]
         })
     );
