@@ -8,7 +8,7 @@ as the service sent it for the host's tools and workflows to read.
 
 ```toml
 [dependencies]
-mesher-hook-sdk = "0.6"
+mesher-hook-sdk = "0.7"
 ```
 
 ```rust,no_run
@@ -39,6 +39,25 @@ reach the network, the files or the environment; it has the clock,
 randomness, 32 MiB of memory and 250 ms.
 [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks) has the
 hooks built on it, `generic` (the one mesher.sh embeds) included.
+
+Some vendors check a URL with a challenge before sending events to it, and
+want the answer at once. A hook declares how to answer it, and the host
+answers without running the hook:
+
+```rust,ignore
+Manifest::new("agentrq", "1.0.0")
+    .handshake(Handshake::json(
+        "/type", "webhook.verification", 200, [("challenge", "/data/challenge")],
+    ))
+```
+
+That is `"handshake": {"when": {"pointer": "/type", "equals":
+"webhook.verification"}, "respond": {"status": 200, "json": {"challenge":
+"/data/challenge"}}}` in the manifest. `Handshake::text` answers with
+`"text": "<pointer>"` instead. The status must be 200 to 299, a JSON answer
+has 1 to 8 fields, and every value is a JSON pointer into the request's body,
+never a value of its own. `hook manifest` refuses a handshake that breaks
+these rules (`Handshake::violations`).
 
 ## Licence
 

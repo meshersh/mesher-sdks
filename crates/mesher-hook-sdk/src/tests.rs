@@ -306,3 +306,127 @@ fn secrets_compare_in_constant_time_and_sign_with_hmac() {
     assert!(!valid_hmac_sha256(b"Jefe", b"what do ya want?", signature));
     assert!(!valid_hmac_sha256(b"", b"", &hmac_sha256_hex(b"", b"")));
 }
+
+#[test]
+fn a_handshake_is_declared_as_the_host_reads_it() {
+    let json = Handshake::json(
+        "/type",
+        "webhook.verification",
+        200,
+        [("challenge", "/data/challenge")],
+    );
+    let manifest = Manifest::new("agentrq", "1.0.0")
+        .event("task.completed", "")
+        .handshake(json.clone());
+    let written = serde_json::to_value(&manifest).unwrap();
+    assert_eq!(
+        written["handshake"],
+        json!({
+            "when": {"pointer": "/type", "equals": "webhook.verification"},
+            "respond": {"status": 200, "json": {"challenge": "/data/challenge"}}
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<Manifest>(written).unwrap(),
+        manifest
+    );
+    assert_eq!(json.violations(), Vec::<String>::new());
+
+    let text = Handshake::text("/type", "url_verification", 200, "/challenge");
+    assert_eq!(
+        serde_json::to_value(&text).unwrap(),
+        json!({
+            "when": {"pointer": "/type", "equals": "url_verification"},
+            "respond": {"status": 200, "text": "/challenge"}
+        })
+    );
+    assert_eq!(text.violations(), Vec::<String>::new());
+    // A manifest without one says nothing of it.
+    let plain = serde_json::to_value(Manifest::new("x", "1")).unwrap();
+    assert!(plain.get("handshake").is_none());
+}
+
+#[test]
+fn a_handshake_has_one_body_and_known_fields() {
+    for wrong in [
+        json!({"when": {"pointer": "/t", "equals": "v"}, "respond": {"status": 200}}),
+        json!({"when": {"pointer": "/t", "equals": "v"},
+               "respond": {"status": 200, "json": {}, "text": "/c"}}),
+        json!({"when": {"pointer": "/t", "equals": "v", "also": 1},
+               "respond": {"status": 200, "text": "/c"}}),
+        json!({"when": {"pointer": "/t", "equals": "v"},
+               "respond": {"status": 200, "text": "/c"}, "extra": true}),
+        json!({"when": {"pointer": "/t", "equals": "v"},
+               "respond": {"status": 200, "text": "/c", "html": "<p>"}}),
+    ] {
+        assert!(
+            serde_json::from_value::<Handshake>(wrong.clone()).is_err(),
+            "{wrong}"
+        );
+    }
+}
+
+#[test]
+fn a_handshake_answers_with_success_and_pointers_only() {
+    let fields: Vec<(String, String)> = (0..=MAX_HANDSHAKE_KEYS)
+        .map(|n| (format!("k{n}"), format!("/k{n}")))
+        .collect();
+    assert_eq!(
+        Handshake::json("type", "v", 302, fields).violations(),
+        [
+            "/handshake/when/pointer: \"type\" is not a JSON pointer",
+            "/handshake/respond/status: 302 is not a success status, 200 to 299",
+            "/handshake/respond/json: 1 to 8 fields, not 9",
+        ]
+    );
+    assert_eq!(
+        Handshake::json("", "v", 199, Vec::<(String, String)>::new()).violations(),
+        [
+            "/handshake/respond/status: 199 is not a success status, 200 to 299",
+            "/handshake/respond/json: 1 to 8 fields, not 0",
+        ]
+    );
+    assert_eq!(
+        Handshake::json("/a~0b", "v", 299, [("", "/x"), ("a/b~", "challenge")]).violations(),
+        [
+            "/handshake/respond/json: a field has no name",
+            "/handshake/respond/json/a~1b~0: \"challenge\" is not a JSON pointer",
+        ]
+    );
+    assert_eq!(
+        Handshake::text("/t", "v", 200, "/c~2").violations(),
+        ["/handshake/respond/text: \"/c~2\" is not a JSON pointer"]
+    );
+}
+
+#[test]
+fn dispatch_refuses_a_manifest_with_a_wrong_handshake() {
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let wrong = manifest().handshake(Handshake::text("/t", "v", 500, "/c"));
+    let code = dispatch(
+        &args("manifest"),
+        &mut &b""[..],
+        &mut out,
+        &mut err,
+        &wrong,
+        handle,
+    );
+    assert_eq!((code, out.as_slice()), (1, &b""[..]));
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "the manifest is invalid:\n/handshake/respond/status: 500 is not a success status, 200 to 299\n"
+    );
+    let right = manifest().handshake(Handshake::text("/t", "v", 200, "/c"));
+    let mut out = Vec::new();
+    let code = dispatch(
+        &args("manifest"),
+        &mut &b""[..],
+        &mut out,
+        &mut Vec::new(),
+        &right,
+        handle,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(serde_json::from_slice::<Manifest>(&out).unwrap(), right);
+}

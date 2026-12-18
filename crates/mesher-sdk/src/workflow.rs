@@ -23,6 +23,12 @@
 //! latest one with the run itself, beside its status. A failure without one
 //! shows its reason.
 //!
+//! A step reads the workflow's settings, the object its manifest's
+//! `workflow.settings` describes (which LLM, which workspace, which
+//! channel), from the run: [`Step::settings_as`] or [`Step::setting_at`].
+//! They are the same for every trigger, and a run keeps the settings it
+//! started with.
+//!
 //! ```ignore
 //! use mesher_sdk::workflow::{Failure, Next, Step, StepResult};
 //! use serde_json::json;
@@ -48,6 +54,7 @@
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use serde_path_to_error::Segment;
 
 use crate::{ConnectorError, ToolRequest, ToolResponse};
 
@@ -63,6 +70,38 @@ pub struct RunInfo {
     pub id: String,
     /// What the run was started with.
     pub input: Value,
+    /// The workflow's settings as the run started with them: an object,
+    /// checked against the manifest's `workflow.settings` schema with its
+    /// defaults applied; `{}` when there are none, and from a host older
+    /// than settings. A later change of the settings leaves a running run
+    /// alone. Read them with [`Step::settings_as`] and
+    /// [`Step::setting_at`].
+    #[serde(default = "empty_object", deserialize_with = "object_or_empty")]
+    pub settings: Value,
+}
+
+/// A run with no id or input and no settings (`{}`), to build steps in
+/// tests with `..RunInfo::default()`.
+impl Default for RunInfo {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            input: Value::Null,
+            settings: empty_object(),
+        }
+    }
+}
+
+fn empty_object() -> Value {
+    Value::Object(Map::new())
+}
+
+/// The settings as sent; null reads as `{}`.
+fn object_or_empty<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Value, D::Error> {
+    Ok(match Value::deserialize(input)? {
+        Value::Null => empty_object(),
+        value => value,
+    })
 }
 
 /// What a step is given.
@@ -114,6 +153,43 @@ impl Step {
             .map_err(|err| Failure::new(format!("{pointer} of the result in {}: {err}", self.step)))
     }
 
+    /// The run's settings as a `T`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] naming the JSON pointer of the value that is missing or
+    /// does not fit, such as `/llm` for a `provider` it lacks.
+    pub fn settings_as<T: DeserializeOwned>(&self) -> Result<T, Failure> {
+        fit(&self.run.settings, "").map_err(|(at, err)| {
+            Failure::new(format!(
+                "the settings at {at:?} do not fit step {}: {err}",
+                self.step
+            ))
+        })
+    }
+
+    /// The run's setting at the JSON pointer `pointer`, such as
+    /// `/llm/provider`, as a `T`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] naming `pointer` when the settings have nothing there,
+    /// or the pointer of the value below it that does not fit.
+    pub fn setting_at<T: DeserializeOwned>(&self, pointer: &str) -> Result<T, Failure> {
+        let part = self.run.settings.pointer(pointer).ok_or_else(|| {
+            Failure::new(format!(
+                "the settings have nothing at {pointer:?}, which step {} needs",
+                self.step
+            ))
+        })?;
+        fit(part, pointer).map_err(|(at, err)| {
+            Failure::new(format!(
+                "the setting at {at:?} does not fit step {}: {err}",
+                self.step
+            ))
+        })
+    }
+
     /// The state as a `T`.
     ///
     /// # Errors
@@ -123,6 +199,25 @@ impl Step {
         serde_json::from_value(self.state.clone())
             .map_err(|err| Failure::new(format!("the state in step {}: {err}", self.step)))
     }
+}
+
+/// `value` as a `T`; or the JSON pointer, below `base`, of the part that
+/// does not fit, and why.
+fn fit<T: DeserializeOwned>(value: &Value, base: &str) -> Result<T, (String, String)> {
+    serde_path_to_error::deserialize(value).map_err(|err| {
+        let mut at = base.to_owned();
+        for segment in err.path() {
+            let token = match segment {
+                Segment::Seq { index } => index.to_string(),
+                Segment::Map { key } => key.replace('~', "~0").replace('/', "~1"),
+                Segment::Enum { variant } => variant.clone(),
+                Segment::Unknown => continue,
+            };
+            at.push('/');
+            at.push_str(&token);
+        }
+        (at, err.into_inner().to_string())
+    })
 }
 
 /// One call to make.

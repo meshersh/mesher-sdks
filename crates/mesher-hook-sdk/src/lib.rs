@@ -18,6 +18,10 @@
 //! A hook cannot reach the network, the files or the environment; it has the
 //! clock, randomness, 32 MiB of memory and 250 ms.
 //!
+//! A vendor's verification challenge, which wants its answer at once, is a
+//! [`Handshake`] in the manifest: the host answers it itself, without
+//! running the hook.
+//!
 //! ```no_run
 //! use mesher_hook_sdk::{EventOut, HandleInput, Input, Manifest, Output, equal};
 //!
@@ -79,6 +83,12 @@ pub struct Manifest {
     /// What it writes: 1 to 64.
     #[serde(default)]
     pub events: Vec<Event>,
+    /// A verification request the host answers itself, at once and with no
+    /// wasm, such as a vendor's `webhook.verification` or Slack's
+    /// `url_verification` challenge. Such a request is not kept as a
+    /// delivery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handshake: Option<Handshake>,
 }
 
 impl Manifest {
@@ -93,6 +103,7 @@ impl Manifest {
             icon: String::new(),
             inputs: Vec::new(),
             events: Vec::new(),
+            handshake: None,
         }
     }
 
@@ -127,6 +138,220 @@ impl Manifest {
         });
         self
     }
+
+    /// With the verification handshake `handshake`, which the host answers
+    /// itself.
+    #[must_use]
+    pub fn handshake(mut self, handshake: Handshake) -> Self {
+        self.handshake = Some(handshake);
+        self
+    }
+}
+
+/// The most fields of a handshake's JSON answer.
+pub const MAX_HANDSHAKE_KEYS: usize = 8;
+
+/// A verification request the host answers itself, declared in the
+/// manifest: when the request's JSON body has [`HandshakeWhen::equals`] at
+/// [`HandshakeWhen::pointer`], the host answers
+/// [`HandshakeRespond::status`] with parts of the body, picked by JSON
+/// pointers, and does not run the hook. For example:
+///
+/// ```json
+/// {"when": {"pointer": "/type", "equals": "webhook.verification"},
+///  "respond": {"status": 200, "json": {"challenge": "/data/challenge"}}}
+/// ```
+///
+/// Only pointers into the request, never values of its own: the host
+/// echoes what the vendor sent. Check it with [`Handshake::violations`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handshake {
+    /// Which requests are handshakes.
+    pub when: HandshakeWhen,
+    /// What the host answers them with.
+    pub respond: HandshakeRespond,
+}
+
+/// Which requests are handshakes: those whose JSON body has `equals` at
+/// `pointer`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandshakeWhen {
+    /// A JSON pointer (RFC 6901) into the body, such as `/type`.
+    pub pointer: String,
+    /// The text it holds in a handshake, such as `webhook.verification`.
+    pub equals: String,
+}
+
+/// The answer to a handshake: `{"status", "json"}` or `{"status", "text"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RespondJson", into = "RespondJson")]
+pub struct HandshakeRespond {
+    /// The HTTP status: 200 to 299.
+    pub status: u16,
+    /// The body.
+    pub body: HandshakeBody,
+}
+
+/// [`HandshakeRespond`] as JSON has it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RespondJson {
+    status: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    json: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+}
+
+impl TryFrom<RespondJson> for HandshakeRespond {
+    type Error = &'static str;
+
+    fn try_from(raw: RespondJson) -> Result<Self, Self::Error> {
+        let body = match (raw.json, raw.text) {
+            (Some(fields), None) => HandshakeBody::Json(fields),
+            (None, Some(pointer)) => HandshakeBody::Text(pointer),
+            _ => return Err("a handshake responds with either json or text"),
+        };
+        Ok(Self {
+            status: raw.status,
+            body,
+        })
+    }
+}
+
+impl From<HandshakeRespond> for RespondJson {
+    fn from(respond: HandshakeRespond) -> Self {
+        let (json, text) = match respond.body {
+            HandshakeBody::Json(fields) => (Some(fields), None),
+            HandshakeBody::Text(pointer) => (None, Some(pointer)),
+        };
+        Self {
+            status: respond.status,
+            json,
+            text,
+        }
+    }
+}
+
+/// The body of the answer to a handshake.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandshakeBody {
+    /// A JSON object: each field, at most [`MAX_HANDSHAKE_KEYS`], holds the
+    /// part of the request's body at its JSON pointer, as
+    /// `{"challenge": "/data/challenge"}`.
+    Json(BTreeMap<String, String>),
+    /// Text: the part of the request's body at this JSON pointer, as
+    /// `/challenge`.
+    Text(String),
+}
+
+impl Handshake {
+    /// A handshake for requests with `equals` at `pointer`, answered with
+    /// `status` and a JSON object of `fields`: each a name and a JSON
+    /// pointer into the request's body.
+    #[must_use]
+    pub fn json<K: Into<String>, P: Into<String>>(
+        pointer: impl Into<String>,
+        equals: impl Into<String>,
+        status: u16,
+        fields: impl IntoIterator<Item = (K, P)>,
+    ) -> Self {
+        let fields = fields
+            .into_iter()
+            .map(|(key, pointer)| (key.into(), pointer.into()))
+            .collect();
+        Self::new(pointer, equals, status, HandshakeBody::Json(fields))
+    }
+
+    /// A handshake for requests with `equals` at `pointer`, answered with
+    /// `status` and, as text, the part of the request's body at `text`.
+    #[must_use]
+    pub fn text(
+        pointer: impl Into<String>,
+        equals: impl Into<String>,
+        status: u16,
+        text: impl Into<String>,
+    ) -> Self {
+        Self::new(pointer, equals, status, HandshakeBody::Text(text.into()))
+    }
+
+    fn new(
+        pointer: impl Into<String>,
+        equals: impl Into<String>,
+        status: u16,
+        body: HandshakeBody,
+    ) -> Self {
+        Self {
+            when: HandshakeWhen {
+                pointer: pointer.into(),
+                equals: equals.into(),
+            },
+            respond: HandshakeRespond { status, body },
+        }
+    }
+
+    /// Everything wrong with it, each as `<pointer in the manifest>:
+    /// <what>`: a status outside 200 to 299, a JSON answer with no fields,
+    /// more than [`MAX_HANDSHAKE_KEYS`] or one with an empty name, and any
+    /// pointer that is not a JSON pointer. [`dispatch`] refuses to give a
+    /// manifest with any.
+    #[must_use]
+    pub fn violations(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        if !is_json_pointer(&self.when.pointer) {
+            found.push(format!(
+                "/handshake/when/pointer: {:?} is not a JSON pointer",
+                self.when.pointer
+            ));
+        }
+        let status = self.respond.status;
+        if !(200..=299).contains(&status) {
+            found.push(format!(
+                "/handshake/respond/status: {status} is not a success status, 200 to 299"
+            ));
+        }
+        match &self.respond.body {
+            HandshakeBody::Json(fields) => {
+                if fields.is_empty() || fields.len() > MAX_HANDSHAKE_KEYS {
+                    found.push(format!(
+                        "/handshake/respond/json: 1 to {MAX_HANDSHAKE_KEYS} fields, not {}",
+                        fields.len()
+                    ));
+                }
+                for (key, pointer) in fields {
+                    if key.is_empty() {
+                        found.push("/handshake/respond/json: a field has no name".to_owned());
+                    }
+                    if !is_json_pointer(pointer) {
+                        let key = key.replace('~', "~0").replace('/', "~1");
+                        found.push(format!(
+                            "/handshake/respond/json/{key}: {pointer:?} is not a JSON pointer"
+                        ));
+                    }
+                }
+            }
+            HandshakeBody::Text(pointer) => {
+                if !is_json_pointer(pointer) {
+                    found.push(format!(
+                        "/handshake/respond/text: {pointer:?} is not a JSON pointer"
+                    ));
+                }
+            }
+        }
+        found
+    }
+}
+
+/// Whether `text` is a JSON pointer (RFC 6901): empty, or `/` tokens in
+/// which `~` is only `~0` or `~1`.
+fn is_json_pointer(text: &str) -> bool {
+    (text.is_empty() || text.starts_with('/'))
+        && text
+            .split('~')
+            .skip(1)
+            .all(|rest| rest.starts_with('0') || rest.starts_with('1'))
 }
 
 /// A value a registration gives the hook.
@@ -449,7 +674,9 @@ pub fn run(manifest: &Manifest, handle: impl FnOnce(&HandleInput) -> Output) -> 
 
 /// Runs the hook as `args` (`hook manifest` or `hook handle`) ask, reading
 /// `stdin` and answering on `stdout`; the exit code: 0, or 1 when the input
-/// is not understood or the answer cannot be written, 2 for other arguments.
+/// is not understood, the manifest's handshake is invalid
+/// ([`Handshake::violations`]) or the answer cannot be written, 2 for
+/// other arguments.
 pub fn dispatch(
     args: &[String],
     stdin: &mut dyn Read,
@@ -459,7 +686,17 @@ pub fn dispatch(
     handle: impl FnOnce(&HandleInput) -> Output,
 ) -> i32 {
     let answer = match args.get(1).map(String::as_str) {
-        Some("manifest") => serde_json::to_vec(manifest),
+        Some("manifest") => {
+            let wrong = manifest
+                .handshake
+                .as_ref()
+                .map_or_else(Vec::new, Handshake::violations);
+            if !wrong.is_empty() {
+                let _ = writeln!(stderr, "the manifest is invalid:\n{}", wrong.join("\n"));
+                return 1;
+            }
+            serde_json::to_vec(manifest)
+        }
         Some("handle") => {
             let mut bytes = Vec::new();
             let input = stdin

@@ -71,6 +71,10 @@ pub enum Rule {
     /// A workflow's steps do not make a graph: an undeclared start or
     /// target, a repeated or badly named step, or one nothing leads to.
     WorkflowGraph,
+    /// The `workflow.settings` schema is over 32 KiB, or could hold a
+    /// secret: `writeOnly: true`, `format: "password"`, or a property
+    /// named like a token, secret, password or API key.
+    WorkflowSettings,
     /// The manifest passed every check but does not fit the domain model.
     Model,
 }
@@ -104,6 +108,7 @@ impl fmt::Display for Rule {
             Self::CommandsNeedFs => "commands-need-fs",
             Self::WorkflowShape => "workflow-shape",
             Self::WorkflowGraph => "workflow-graph",
+            Self::WorkflowSettings => "workflow-settings",
             Self::Model => "model",
         };
         f.write_str(code)
@@ -213,6 +218,7 @@ mod tests {
             (Rule::CommandsNeedFs, "commands-need-fs"),
             (Rule::WorkflowShape, "workflow-shape"),
             (Rule::WorkflowGraph, "workflow-graph"),
+            (Rule::WorkflowSettings, "workflow-settings"),
             (Rule::Model, "model"),
         ];
         for (rule, code) in cases {

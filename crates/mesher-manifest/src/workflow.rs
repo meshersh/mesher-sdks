@@ -21,6 +21,13 @@ pub const STEP_NAME_MAX_LEN: usize = 64;
 /// The most connectors a workflow may say it uses.
 pub const MAX_USES: usize = 32;
 
+/// The most bytes the `workflow.settings` schema may take, as JSON.
+pub const SETTINGS_SCHEMA_MAX_BYTES: usize = 32 * 1024;
+
+/// The most bytes a workflow's settings may take, as JSON: one object per
+/// profile and workflow, checked by the host when it saves them.
+pub const SETTINGS_MAX_BYTES: usize = 64 * 1024;
+
 /// The most times a step may have a failed call made again.
 pub const MAX_RETRIES: u8 = 3;
 
@@ -68,12 +75,104 @@ pub struct WorkflowSpec {
     pub input: Option<Value>,
     /// The step functions, each with the steps that may follow it.
     pub steps: Vec<StepSpec>,
+    /// JSON Schema of the workflow's settings: an object kept per profile,
+    /// which every run gets as `run.settings`, whatever started it. It may
+    /// set `default`s, and holds no secrets ([`settings_violations`]):
+    /// credentials belong to connectors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<Value>,
     /// The connectors its steps call, as far as it knows them. The host
     /// may refuse to start a run while one of them can't be reached, such
     /// as one served by a machine that is offline. Optional: steps may
     /// call connectors not listed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uses: Vec<ConnectorId>,
+}
+
+/// Keywords whose values are data, not schemas: a property name in them is
+/// not one the settings have.
+const DATA_KEYWORDS: [&str; 4] = ["const", "enum", "examples", "default"];
+
+/// Whether `name` looks like a credential's: it holds `token`, `secret`,
+/// `password` or `api key` (`apikey`, `api_key`, `api-key`), in any case.
+#[must_use]
+pub fn is_secret_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [
+        "token", "secret", "password", "apikey", "api_key", "api-key",
+    ]
+    .iter()
+    .any(|word| name.contains(word))
+}
+
+/// What in the `workflow.settings` schema `schema` could hold a secret, as
+/// JSON pointers into it with a message each: `writeOnly: true`,
+/// `format: "password"`, and a property whose name [`is_secret_name`],
+/// anywhere in it. It is also at most [`SETTINGS_SCHEMA_MAX_BYTES`] as JSON.
+/// Settings are shown and kept in the clear; a credential belongs to a
+/// connector.
+#[must_use]
+pub fn settings_violations(schema: &Value) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let size = schema.to_string().len();
+    if size > SETTINGS_SCHEMA_MAX_BYTES {
+        found.push((
+            String::new(),
+            format!(
+                "the settings schema takes {size} bytes as JSON, over the limit of {SETTINGS_SCHEMA_MAX_BYTES}"
+            ),
+        ));
+    }
+    secrets(schema, "", &mut found);
+    found
+}
+
+fn secrets(schema: &Value, at: &str, found: &mut Vec<(String, String)>) {
+    match schema {
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                secrets(item, &crate::violation::pointer(at, index), found);
+            }
+        }
+        Value::Object(object) => {
+            if object.get("writeOnly") == Some(&Value::Bool(true)) {
+                found.push((
+                    crate::violation::pointer(at, "writeOnly"),
+                    "settings are not secret: a write-only value belongs to a connector's \
+                     credentials"
+                        .to_owned(),
+                ));
+            }
+            if object.get("format").and_then(Value::as_str) == Some("password") {
+                found.push((
+                    crate::violation::pointer(at, "format"),
+                    "settings are not secret: a password belongs to a connector's credentials"
+                        .to_owned(),
+                ));
+            }
+            for (key, value) in object {
+                if DATA_KEYWORDS.contains(&key.as_str()) {
+                    continue;
+                }
+                let child = crate::violation::pointer(at, key);
+                if matches!(key.as_str(), "properties" | "patternProperties")
+                    && let Value::Object(properties) = value
+                {
+                    for name in properties.keys().filter(|name| is_secret_name(name)) {
+                        found.push((
+                            crate::violation::pointer(&child, name),
+                            format!(
+                                "{name:?} looks like a credential (token, secret, password or \
+                                 API key): settings are not secret, so it belongs to a connector"
+                            ),
+                        ));
+                    }
+                }
+                secrets(value, &child, found);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// One step function and what may follow it.

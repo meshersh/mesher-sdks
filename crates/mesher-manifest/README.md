@@ -101,6 +101,63 @@ is refused there rather than at the first call:
 bytes as JSON, empty when left out. A `header`, `bearer` or `query` scheme
 must take the key it checks.
 
+A workflow may declare **settings**: `workflow.settings` is a JSON Schema
+(2020-12, `"type": "object"`, at most 32 KiB as JSON, `default`s allowed) of
+an object kept per profile, which every run gets as `run.settings`, whatever
+started it. Settings are shown and stored in the clear, so the schema may
+not hold a secret: `writeOnly: true`, `format: "password"`, and a property
+whose name holds `token`, `secret`, `password` or `api key` (`apiKey`,
+`api_key`, `api-key`), in any case and anywhere in the schema, break rule
+`workflow-settings`. Credentials belong to connectors. That name rule also
+catches `maxTokens`, so call a length setting something like `maxOutput`.
+
+```json
+"workflow": {
+  "start": "read",
+  "steps": [{ "name": "read" }],
+  "settings": {
+    "type": "object",
+    "required": ["llm"],
+    "properties": {
+      "llm": { "type": "object", "properties": {
+        "provider": { "enum": ["anthropic", "openai"], "default": "anthropic" }
+      } }
+    }
+  }
+}
+```
+
+## Workflow packages
+
+With the `package` feature, `mesher_manifest::package` has the rules of an
+importable workflow: its package, `workflow.json`, beside the component's
+`manifest.json`, and a repository's index, `mesher-workflows.json`. mesher,
+the workflows catalog builder and a workflows repository's CI all run them:
+
+```rust,ignore
+use mesher_manifest::package::{NoCatalog, validate_index, validate_package};
+
+let read = |path: &str| std::fs::read(dir.join(path)).ok();
+let violations = validate_package(&package_json, &read, &my_schema_validator, &NoCatalog);
+let violations = validate_index(&index_json);
+```
+
+`validate_package` runs every rule that needs only the package's own files:
+`name` is the manifest's, every connector in the manifest's `workflow.uses`
+is listed (directly or as a choice's option) or built in (`cron`,
+`workflows`, `time`, `math`, `hash`, `strings`, `slices`, `manage`), the
+settings example fits `workflow.settings`, and the schedule and example
+inputs fit `workflow.input`. It also checks the limits (32 connectors, 8
+triggers of 1 to 8 events, 8 schedules, 8 examples, 2 to 8 options to a
+choice), the cron syntax and IANA time zones of the schedules, the paths
+(relative, no `..`), a README of at most 64 KiB and the icon. The rules that
+need the catalogs go through the caller's `WorkflowCatalog`: whether a
+repository publishes a connector, and which events a hook declares.
+`NoCatalog` skips them. Each rule has its own code, `package-*` or
+`index-*`. The JSON Schemas are `mesher-workflow.schema.json` and
+`mesher-workflows.schema.json`, beside the manifest's in
+[meshersh/mesher](https://github.com/meshersh/mesher/tree/main/schemas).
+
 Connector authors do not need this crate directly: `mesher-sdk`'s
 `manifest!` runs it at build time.
 

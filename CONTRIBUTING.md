@@ -63,7 +63,7 @@ To release:
    `[workspace.dependencies]` to the same value (crates.io drops the path and
    keeps the version), run `cargo check` so `Cargo.lock` follows, and merge it.
 2. Tag the merge commit `v<version>` and push the tag:
-   `git tag v0.6.0 && git push origin v0.6.0`.
+   `git tag v0.7.0 && git push origin v0.7.0`.
 
 `.github/workflows/release.yml` runs on the tag: `scripts/ci.sh package`, then
 [`rust-lang/crates-io-auth-action`](https://github.com/rust-lang/crates-io-auth-action)
