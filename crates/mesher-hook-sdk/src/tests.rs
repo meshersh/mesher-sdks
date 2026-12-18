@@ -73,21 +73,16 @@ fn a_manifest_carries_an_icon_placeholders_and_provider_secrets() {
 }
 
 #[test]
-fn subjects_are_one_short_line() {
+fn an_event_is_its_name_payload_and_key() {
+    let event = EventOut::new("e", json!({ "n": 1 })).dedup_key("k");
     assert_eq!(
-        subject("  Jira issue\n ABC-1\t done "),
-        "Jira issue ABC-1 done"
+        serde_json::to_value(&event).unwrap(),
+        json!({ "name": "e", "dedupKey": "k", "payload": { "n": 1 } })
     );
-    let long = "é".repeat(MAX_SUBJECT_LENGTH);
-    assert_eq!(subject(&long), long);
-    let cut = subject(&format!("{long}x"));
-    assert_eq!(cut.chars().count(), MAX_SUBJECT_LENGTH);
-    assert!(cut.ends_with("é…"), "{cut}");
-    let event = EventOut::new("e", Value::Null).subject("GH  I#1\nTitle");
-    assert_eq!(
-        serde_json::to_value(event).unwrap(),
-        json!({ "name": "e", "subject": "GH I#1 Title" })
-    );
+    // A `subject` from a hook written for another host is ignored.
+    let read: EventOut =
+        serde_json::from_value(json!({ "name": "e", "subject": "Title" })).unwrap();
+    assert_eq!(read, EventOut::new("e", Value::Null));
 }
 
 fn input(request: &Value) -> HandleInput {

@@ -1,14 +1,14 @@
 # mesher-hook-sdk
 
 Write webhook hooks in Rust. A hook is a WASI preview1 command
-(`wasm32-wasip1`) that a host ([mesher.sh](https://mesher.sh) or AgentRQ)
-runs when a request reaches one of its URLs: it checks the request, usually a
-signature against a secret, and turns it into events, each carrying the body
-as the service sent it for the host's tools and workflows to read.
+(`wasm32-wasip1`) that [mesher.sh](https://mesher.sh) runs when a request
+reaches one of its URLs: it checks the request, usually a signature against a
+secret, and turns it into events, each carrying the body as the service sent
+it for mesher's workflows to read and, optionally, a key against duplicates.
 
 ```toml
 [dependencies]
-mesher-hook-sdk = "0.6"
+mesher-hook-sdk = "0.7"
 ```
 
 ```rust,no_run
