@@ -139,6 +139,10 @@ impl SchemaValidator for NoSchemas {
     fn compile(&self, _: &Value) -> Vec<SchemaError> {
         Vec::new()
     }
+
+    fn validate_instance(&self, _: &Value, _: &Value) -> Vec<SchemaError> {
+        Vec::new()
+    }
 }
 
 #[cfg(test)]
@@ -277,6 +281,8 @@ mod tests {
         let errors = NoSchemas.validate_mcp(McpRevision::V2025_11_25, McpDef::Tool, &value);
         assert!(errors.is_empty(), "{errors:?}");
         let errors = NoSchemas.compile(&value);
+        assert!(errors.is_empty(), "{errors:?}");
+        let errors = NoSchemas.validate_instance(&value, &value);
         assert!(errors.is_empty(), "{errors:?}");
     }
 }

@@ -45,6 +45,11 @@ impl SchemaValidator for FakeSchemas {
         self.compiled.borrow_mut().push(schema.clone());
         self.compile.clone()
     }
+
+    fn validate_instance(&self, _: &Value, _: &Value) -> Vec<SchemaError> {
+        // A manifest has no instances to check.
+        Vec::new()
+    }
 }
 
 fn error(path: &str, message: &str) -> SchemaError {
@@ -133,6 +138,12 @@ fn violations_of(manifest: &Value, schemas: &FakeSchemas) -> Vec<(Rule, String)>
         .into_iter()
         .map(|v| (v.rule, v.path))
         .collect()
+}
+
+#[test]
+fn a_manifest_check_validates_no_instances() {
+    let schemas = FakeSchemas::default();
+    assert_eq!(schemas.validate_instance(&json!({}), &json!(1)), []);
 }
 
 #[test]
@@ -1552,6 +1563,77 @@ fn a_workflow_graph_is_checked_with_paths_under_the_block() {
         violations_of(&manifest, &FakeSchemas::default())
             .iter()
             .all(|(rule, _)| *rule != Rule::WorkflowGraph)
+    );
+}
+
+#[test]
+fn a_workflow_may_declare_settings_without_secrets() {
+    let schemas = FakeSchemas::default();
+    let mut manifest = workflow_manifest();
+    let settings = json!({
+        "type": "object",
+        "properties": {"llm": {"type": "object", "properties": {
+            "provider": {"type": "string", "default": "anthropic"}
+        }}}
+    });
+    set(&mut manifest, "/workflow/settings", settings.clone());
+    let workflow = Manifest::from_json(&manifest, &schemas).unwrap();
+    assert_eq!(workflow.workflow.unwrap().settings, Some(settings.clone()));
+    assert_eq!(*schemas.compiled.borrow(), [settings]);
+
+    set(
+        &mut manifest,
+        "/workflow/settings/properties/llm/properties/apiKey",
+        json!({"type": "string"}),
+    );
+    set(
+        &mut manifest,
+        "/workflow/settings/properties/pin",
+        json!({"type": "string", "writeOnly": true}),
+    );
+    let messages: Vec<String> = validate(&manifest, &schemas)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert!(
+        messages[0].starts_with("/workflow/settings/properties/llm/properties/apiKey: \"apiKey\" looks like a credential"),
+        "{messages:?}"
+    );
+    assert!(
+        messages[1]
+            .starts_with("/workflow/settings/properties/pin/writeOnly: settings are not secret"),
+        "{messages:?}"
+    );
+    assert!(messages.iter().all(|m| m.ends_with("[workflow-settings]")));
+}
+
+#[test]
+fn workflow_settings_are_a_schema_with_an_object_root() {
+    let mut manifest = workflow_manifest();
+    set(
+        &mut manifest,
+        "/workflow/settings",
+        json!({"type": "array", "$ref": "https://example.com/s.json"}),
+    );
+    let found = violations_of(&manifest, &FakeSchemas::default());
+    assert!(
+        found.contains(&(Rule::SchemaRoot, "/workflow/settings".into())),
+        "{found:?}"
+    );
+    assert!(
+        found.contains(&(Rule::RemoteRef, "/workflow/settings/$ref".into())),
+        "{found:?}"
+    );
+    let big = "x".repeat(crate::workflow::SETTINGS_SCHEMA_MAX_BYTES);
+    set(
+        &mut manifest,
+        "/workflow/settings",
+        json!({"type": "object", "description": big}),
+    );
+    assert_eq!(
+        violations_of(&manifest, &FakeSchemas::default()),
+        [(Rule::WorkflowSettings, "/workflow/settings".into())]
     );
 }
 

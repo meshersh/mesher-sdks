@@ -35,6 +35,12 @@ Build it with `cargo build --target wasm32-wasip2 --release`. Everything but
 the raw WIT bindings also builds for the host, so connector logic can be
 unit-tested with `cargo test`.
 
+A workflow reads its settings, the object its manifest's
+`workflow.settings` describes, from the run: `step.settings_as::<T>()` or
+`step.setting_at::<T>("/llm/provider")`, which fail naming the pointer of a
+value that is missing or of the wrong type. A host older than settings
+gives `{}`.
+
 The crate carries the WIT world a connector implements
 (`mesher:connector`, in [`wit/`](wit)) with the WASI 0.2.12 packages it uses.
 

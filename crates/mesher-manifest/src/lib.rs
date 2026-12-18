@@ -9,10 +9,15 @@
 //! manifest that compiles is one the host accepts, but for its JSON Schema
 //! checks: those need the schemas the host vendors, so a
 //! [`SchemaValidator`] brings them in.
+//!
+//! With the `package` feature, [`package`] has the rules of an importable
+//! workflow's `workflow.json` and of a repository's `mesher-workflows.json`.
 
 mod connector_id;
 pub mod icon;
 mod manifest;
+#[cfg(feature = "package")]
+pub mod package;
 mod revision;
 mod scope;
 mod skill;

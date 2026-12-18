@@ -36,13 +36,13 @@ job_clippy() {
 }
 
 job_test() {
-  cargo test --locked --workspace
+  cargo test --locked --workspace --all-features
 }
 
 # docs.rs builds on the host target ([package.metadata.docs.rs]); a broken
 # intra-doc link fails here, not after a release.
 job_doc() {
-  RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --no-deps
+  RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --all-features --no-deps
 }
 
 # What crates.io gets: each crate packaged on its own (a file outside its

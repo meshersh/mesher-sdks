@@ -27,6 +27,7 @@ fn spec() -> WorkflowSpec {
             step("report", &[], &[]),
         ],
         uses: Vec::new(),
+        settings: None,
     }
 }
 
@@ -78,6 +79,7 @@ fn the_step_count_is_bounded() {
         input: None,
         steps: Vec::new(),
         uses: Vec::new(),
+        settings: None,
     };
     assert!(empty.violations().iter().any(|(p, _)| p == "/steps"));
     let mut many = spec();
@@ -217,4 +219,77 @@ fn uses_is_optional_and_holds_connector_ids() {
     assert_eq!(serde_json::to_value(&parsed).unwrap(), named);
     let bad = json!({"start": "fetch", "steps": [{"name": "fetch"}], "uses": ["Not An Id"]});
     assert!(serde_json::from_value::<WorkflowSpec>(bad).is_err());
+}
+
+#[test]
+fn a_settings_schema_without_secrets_passes() {
+    let schema = json!({
+        "type": "object",
+        "required": ["llm"],
+        "properties": {
+            "llm": {"type": "object", "properties": {
+                "provider": {"enum": ["anthropic", "openai"], "default": "anthropic"},
+                "model": {"type": "string"}
+            }},
+            "repos": {"type": "object", "additionalProperties": {"$ref": "#/$defs/repo"}}
+        },
+        "$defs": {"repo": {"type": "object", "properties": {"workspaceId": {"type": "string"}}}},
+        "default": {"apiKey": "data, not a property"},
+        "examples": [{"token": 1}]
+    });
+    assert_eq!(settings_violations(&schema), []);
+}
+
+#[test]
+fn a_settings_schema_that_could_hold_a_secret_is_refused() {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "githubToken": {"type": "string"},
+            "Client_Secret": {"type": "string"},
+            "nested": {"type": "object", "properties": {
+                "API-Key": {"type": "string"},
+                "key": {"type": "string", "writeOnly": true},
+                "pass": {"type": "string", "format": "password"}
+            }}
+        },
+        "patternProperties": {"^password_": {"type": "string"}},
+        "anyOf": [{"properties": {"apikey": {}, "api_key": {}}}],
+        "writeOnly": false,
+        "format": "email"
+    });
+    let found: Vec<String> = settings_violations(&schema)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "/anyOf/0/properties/api_key",
+            "/anyOf/0/properties/apikey",
+            "/patternProperties/^password_",
+            "/properties/Client_Secret",
+            "/properties/githubToken",
+            "/properties/nested/properties/API-Key",
+            "/properties/nested/properties/key/writeOnly",
+            "/properties/nested/properties/pass/format",
+        ]
+    );
+    for name in ["maxTokens", "SECRET", "x-api-key", "apiKeyRef"] {
+        assert!(is_secret_name(name), "{name}");
+    }
+    for name in ["key", "provider", "workspaceId", "apiUrl"] {
+        assert!(!is_secret_name(name), "{name}");
+    }
+}
+
+#[test]
+fn a_settings_schema_is_at_most_32_kib() {
+    let big = "x".repeat(SETTINGS_SCHEMA_MAX_BYTES);
+    let schema = json!({"type": "object", "description": big});
+    let found = settings_violations(&schema);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "");
+    assert!(found[0].1.contains("over the limit of 32768"), "{found:?}");
+    const { assert!(SETTINGS_MAX_BYTES > SETTINGS_SCHEMA_MAX_BYTES) };
 }

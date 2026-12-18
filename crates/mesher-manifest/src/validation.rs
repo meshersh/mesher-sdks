@@ -101,6 +101,12 @@ pub trait SchemaValidator {
 
     /// Compiles `schema` as JSON Schema 2020-12. Errors point into `schema`.
     fn compile(&self, schema: &Value) -> Vec<SchemaError>;
+
+    /// Checks `instance` against `schema`, a JSON Schema 2020-12 document
+    /// that [`compile`](Self::compile) took, applying no defaults. Errors
+    /// point into `instance`. A workflow package's settings example,
+    /// schedule inputs and example inputs are checked with it.
+    fn validate_instance(&self, schema: &Value, instance: &Value) -> Vec<SchemaError>;
 }
 
 impl Manifest {
@@ -619,6 +625,16 @@ impl Checker<'_> {
                     format!("/permissions/{key}"),
                     Rule::WorkflowShape,
                     "a workflow only handles results: it has no network, files or machine tools",
+                );
+            }
+        }
+        if let Some(settings) = block.get("settings") {
+            self.json_schema("/workflow/settings", settings);
+            for (path, message) in crate::workflow::settings_violations(settings) {
+                self.push(
+                    format!("/workflow/settings{path}"),
+                    Rule::WorkflowSettings,
+                    message,
                 );
             }
         }

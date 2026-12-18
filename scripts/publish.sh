@@ -11,7 +11,7 @@
 #   scripts/publish.sh                 publish (needs CARGO_REGISTRY_TOKEN or
 #                                      cargo login)
 #   scripts/publish.sh --dry-run       package and verify, upload nothing
-#   RELEASE_TAG=v0.6.0 scripts/publish.sh
+#   RELEASE_TAG=v0.7.0 scripts/publish.sh
 #                                      first check that the tag names the
 #                                      crates' version (.github/workflows/release.yml)
 set -euo pipefail

@@ -18,13 +18,22 @@ workspace = true
 [package.metadata.docs.rs]
 # Host code only: the target builds everything the crate documents.
 targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[features]
+# The rules of a workflow package and a workflows index (`package`): they
+# bring in a time zone database and serde_path_to_error, which a connector's
+# build has no use for.
+package = ["dep:jiff", "dep:serde_path_to_error"]
 
 [dependencies]
 base64.workspace = true
+jiff = { workspace = true, optional = true }
 percent-encoding.workspace = true
 roxmltree.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error = { workspace = true, optional = true }
 sha2.workspace = true
 url.workspace = true

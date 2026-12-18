@@ -2,6 +2,9 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
 use serde_json::json;
 
 use super::*;
@@ -156,7 +159,7 @@ fn state_reads_back_what_the_last_step_passed() {
     let step = Step {
         run: RunInfo {
             id: "r".into(),
-            input: json!(null),
+            ..RunInfo::default()
         },
         step: "s".into(),
         result: json!(null),
@@ -243,4 +246,153 @@ fn either_path_may_say_what_the_step_did_for_people() {
         SUMMARY_MAX_CHARS
     );
     assert!(answer(Err(Failure::new("x"))).get("summary").is_none());
+}
+
+#[allow(clippy::needless_pass_by_value)]
+fn step_with(run: Value) -> Step {
+    serde_json::from_value(json!({
+        "run": run, "step": "plan", "result": null, "state": null
+    }))
+    .unwrap()
+}
+
+#[test]
+fn settings_are_an_empty_object_from_an_older_host_or_as_null() {
+    let blank = RunInfo::default();
+    assert_eq!((blank.id.as_str(), &blank.input), ("", &Value::Null));
+    assert_eq!(blank.settings, json!({}));
+    for run in [
+        json!({"id": "r1", "input": {}}),
+        json!({"id": "r1", "input": {}, "settings": null}),
+    ] {
+        assert_eq!(step_with(run).run.settings, json!({}));
+    }
+    let given = json!({"llm": {"provider": "anthropic"}});
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": given}));
+    assert_eq!(step.run.settings, given);
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Llm {
+    provider: String,
+    #[serde(default)]
+    model: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Settings {
+    llm: Llm,
+    #[serde(default)]
+    repos: Vec<String>,
+}
+
+#[test]
+fn settings_read_whole_or_at_a_pointer() {
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": {
+        "llm": {"provider": "openai", "model": "gpt-5"},
+        "repos": ["acme/api"],
+        "a/b": {"c~d": 3}
+    }}));
+    assert_eq!(
+        step.settings_as::<Settings>().unwrap(),
+        Settings {
+            llm: Llm {
+                provider: "openai".into(),
+                model: Some("gpt-5".into())
+            },
+            repos: vec!["acme/api".into()],
+        }
+    );
+    assert_eq!(
+        step.setting_at::<String>("/llm/provider").unwrap(),
+        "openai"
+    );
+    assert_eq!(step.setting_at::<u8>("/a~1b/c~0d").unwrap(), 3);
+    assert_eq!(step.setting_at::<Value>("").unwrap(), step.run.settings);
+}
+
+#[test]
+fn a_setting_missing_or_of_the_wrong_type_names_its_pointer() {
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": {
+        "llm": {"model": 4},
+        "repos": ["acme/api", 7],
+        "a/b": {"c~d": "x"}
+    }}));
+    let missing = step.setting_at::<String>("/llm/provider").unwrap_err();
+    assert_eq!(
+        missing.message(),
+        r#"the settings have nothing at "/llm/provider", which step plan needs"#
+    );
+    let wrong = step.setting_at::<String>("/llm/model").unwrap_err();
+    assert!(
+        wrong
+            .message()
+            .starts_with(r#"the setting at "/llm/model" does not fit step plan: invalid type"#),
+        "{}",
+        wrong.message()
+    );
+    let below = step.setting_at::<Vec<String>>("/repos").unwrap_err();
+    assert!(
+        below
+            .message()
+            .starts_with(r#"the setting at "/repos/1" does not fit"#),
+        "{}",
+        below.message()
+    );
+    let escaped = step.settings_as::<BTreeMap<String, BTreeMap<String, u8>>>();
+    assert!(
+        escaped
+            .unwrap_err()
+            .message()
+            .starts_with(r#"the settings at "/a~1b/c~0d" do not fit step plan"#)
+    );
+    let wrong_field = step.settings_as::<Settings>().unwrap_err();
+    assert!(
+        wrong_field
+            .message()
+            .starts_with(r#"the settings at "/llm/model" do not fit step plan: invalid type"#),
+        "{}",
+        wrong_field.message()
+    );
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": {"llm": {}}}));
+    let lacking = step.settings_as::<Settings>().unwrap_err();
+    assert!(
+        lacking.message().starts_with(
+            r#"the settings at "/llm" do not fit step plan: missing field `provider`"#
+        ),
+        "{}",
+        lacking.message()
+    );
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+enum Provider {
+    Named(u8),
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+enum Key {
+    A,
+}
+
+#[test]
+fn an_enum_variant_and_an_unknown_segment_name_where_they_are() {
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": {"p": {"Named": "x"}}}));
+    let err = step.setting_at::<Provider>("/p").unwrap_err();
+    assert!(
+        err.message()
+            .starts_with(r#"the setting at "/p/Named" does not fit"#),
+        "{}",
+        err.message()
+    );
+    // A key that is not text is left out of the pointer.
+    let step = step_with(json!({"id": "r1", "input": {}, "settings": {"m": {"A": "x"}}}));
+    let err = step.setting_at::<BTreeMap<Key, u8>>("/m").unwrap_err();
+    assert!(
+        err.message()
+            .starts_with(r#"the setting at "/m" does not fit"#),
+        "{}",
+        err.message()
+    );
 }
