@@ -459,9 +459,11 @@ impl Checker<'_> {
     }
 
     /// `auth.keyUrl` is an `https:` URL of at most [`KEY_URL_MAX_LEN`]
-    /// printable ASCII characters, for a scheme that takes a key. A `header` scheme names a header the host does not own, with
-    /// a prefix that cannot break the header, and its second key goes in a
-    /// header of its own (names compared ignoring case).
+    /// printable ASCII characters, for a scheme that takes a key. A `header`
+    /// scheme names a header the host does not own, with a prefix that cannot
+    /// break the header, and its second key goes in a header of its own (names
+    /// compared ignoring case). A `basic` scheme's fixed password and username
+    /// suffix are printable ASCII, and the suffix holds no `:`.
     fn keys(&mut self, root: &Map<String, Value>) {
         let Some(auth) = root.get("auth").and_then(Value::as_object) else {
             return;
@@ -482,13 +484,18 @@ impl Checker<'_> {
                 .into_iter()
                 .any(|(_, scheme)| takes_key(scheme));
             if !takes_key {
-                let message = "no header, bearer or query scheme takes a key";
+                let message = "no header, bearer, query or basic scheme takes a key";
                 self.push("/auth/keyUrl".to_owned(), Rule::KeyUrl, message);
             }
         }
         for (path, scheme) in entries("/auth", auth, "schemes") {
-            if scheme.get("type").and_then(Value::as_str) != Some("header") {
-                continue;
+            match scheme.get("type").and_then(Value::as_str) {
+                Some("header") => {}
+                Some("basic") => {
+                    self.basic(&path, scheme);
+                    continue;
+                }
+                _ => continue,
             }
             self.header_key(&path, scheme);
             let Some(second) = scheme.get("second") else {
@@ -505,6 +512,23 @@ impl Checker<'_> {
                     format!("the second key needs a header of its own, not {second:?}"),
                 );
             }
+        }
+    }
+
+    /// The fixed `password` and the `usernameSuffix` of a `basic` scheme,
+    /// at `path`.
+    fn basic(&mut self, path: &str, scheme: &Value) {
+        if let Some(Value::String(password)) = scheme.get("password")
+            && let Err(why) = check_basic_password(password)
+        {
+            let message = format!("{password:?} {why}");
+            self.push(pointer(path, "password"), Rule::AuthBasic, message);
+        }
+        if let Some(Value::String(suffix)) = scheme.get("usernameSuffix")
+            && let Err(why) = check_basic_username_suffix(suffix)
+        {
+            let message = format!("{suffix:?} {why}");
+            self.push(pointer(path, "usernameSuffix"), Rule::AuthBasic, message);
         }
     }
 
@@ -745,17 +769,18 @@ impl Checker<'_> {
                     .any(|(_, scheme)| takes_key(scheme))
             });
         if !takes_key {
-            let message = "no header, bearer or query scheme takes a key";
+            let message = "no header, bearer, query or basic scheme takes a key";
             self.push("/remote/keyCheck".to_owned(), Rule::KeyCheck, message);
         }
     }
 }
 
-/// Whether an auth scheme takes a key: `header`, `bearer` or `query`.
+/// Whether an auth scheme takes a key: `header`, `bearer`, `query` or
+/// `basic`.
 fn takes_key(scheme: &Value) -> bool {
     matches!(
         scheme.get("type").and_then(Value::as_str),
-        Some("header" | "bearer" | "query")
+        Some("header" | "bearer" | "query" | "basic")
     )
 }
 
@@ -850,6 +875,43 @@ fn check_auth_prefix(prefix: &str) -> Result<(), &'static str> {
     }
     if prefix.ends_with(|c: char| c.is_ascii_alphanumeric()) {
         return Err("ends with a letter or digit: is a space or `=` missing?");
+    }
+    Ok(())
+}
+
+/// The longest fixed password of a `basic` scheme, in bytes.
+pub const BASIC_PASSWORD_MAX_LEN: usize = 64;
+
+/// The longest `usernameSuffix` of a `basic` scheme, in bytes.
+pub const BASIC_USERNAME_SUFFIX_MAX_LEN: usize = 64;
+
+/// Whether every byte of `text` is printable ASCII, space included.
+fn is_printable_ascii(text: &str) -> bool {
+    text.bytes().all(|c| matches!(c, b' '..=b'~'))
+}
+
+/// Checks a `basic` scheme's fixed password: at most
+/// [`BASIC_PASSWORD_MAX_LEN`] printable ASCII characters, none being an
+/// empty password.
+fn check_basic_password(password: &str) -> Result<(), &'static str> {
+    if password.len() > BASIC_PASSWORD_MAX_LEN || !is_printable_ascii(password) {
+        return Err("is not at most 64 printable ASCII characters");
+    }
+    Ok(())
+}
+
+/// Checks a `basic` scheme's `usernameSuffix`: 1 to
+/// [`BASIC_USERNAME_SUFFIX_MAX_LEN`] printable ASCII characters, without
+/// `:`, which ends a Basic username (RFC 7617).
+fn check_basic_username_suffix(suffix: &str) -> Result<(), &'static str> {
+    if suffix.is_empty()
+        || suffix.len() > BASIC_USERNAME_SUFFIX_MAX_LEN
+        || !is_printable_ascii(suffix)
+    {
+        return Err("is not 1 to 64 printable ASCII characters");
+    }
+    if suffix.contains(':') {
+        return Err("holds ':', which ends a Basic username (RFC 7617)");
     }
     Ok(())
 }

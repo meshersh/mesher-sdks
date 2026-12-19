@@ -459,9 +459,9 @@ pub struct AuthRequirements {
     /// Calls fail until a credential is configured.
     #[serde(default, skip_serializing_if = "is_false")]
     pub required: bool,
-    /// Where the user creates the key or token that a `header`, `bearer`
-    /// or `query` scheme takes: an `https:` URL, such as the vendor's page
-    /// on API keys.
+    /// Where the user creates the key or token that a `header`, `bearer`,
+    /// `query` or `basic` scheme takes: an `https:` URL, such as the
+    /// vendor's page on API keys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_url: Option<String>,
     /// Accepted schemes, preferred first.
@@ -562,6 +562,46 @@ pub enum AuthScheme {
         /// The parameter name.
         param: String,
     },
+    /// HTTP Basic (RFC 7617): the host sends
+    /// `Authorization: Basic base64(username ":" password)`, built from
+    /// the user's credential. The user gives a username and a password, or
+    /// only the username when the scheme fixes the password, as for a
+    /// service that takes an API key as the username. New in 0.8.0: a host
+    /// built on an older mesher-manifest refuses the manifest.
+    #[serde(rename_all = "camelCase")]
+    Basic {
+        /// A fixed password, not a secret, such as `X`; may be empty.
+        /// With one, the user gives only the username.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+        /// Text the host appends to the username the user gives, such as
+        /// `/token`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        username_suffix: Option<String>,
+    },
+}
+
+impl AuthScheme {
+    /// Whether the scheme takes a key the user gives: `header`, `bearer`,
+    /// `query` or `basic`.
+    #[must_use]
+    pub fn takes_key(&self) -> bool {
+        !matches!(self, Self::OAuth2 { .. })
+    }
+
+    /// Whether the user's credential holds two keys: a `header` scheme with
+    /// a `second` key, or a `basic` scheme without a fixed password (the
+    /// username, then the password).
+    #[must_use]
+    pub fn takes_two_keys(&self) -> bool {
+        matches!(
+            self,
+            Self::Header {
+                second: Some(_),
+                ..
+            } | Self::Basic { password: None, .. }
+        )
+    }
 }
 
 /// The header of the second key of a [`AuthScheme::Header`].
@@ -1148,6 +1188,89 @@ mod tests {
         let header = json!({ "in": "header", "name": "Authorization" });
         let injection: Injection = serde_json::from_value(header).unwrap();
         assert_eq!(injection.location, InjectionLocation::Header);
+    }
+
+    #[test]
+    fn basic_schemes_round_trip() {
+        let basic = |password: Option<&str>, suffix: Option<&str>| AuthScheme::Basic {
+            password: password.map(str::to_owned),
+            username_suffix: suffix.map(str::to_owned),
+        };
+        for (raw, scheme) in [
+            (json!({ "type": "basic" }), basic(None, None)),
+            (
+                json!({ "type": "basic", "password": "X" }),
+                basic(Some("X"), None),
+            ),
+            (
+                json!({ "type": "basic", "password": "" }),
+                basic(Some(""), None),
+            ),
+            (
+                json!({ "type": "basic", "usernameSuffix": "/token" }),
+                basic(None, Some("/token")),
+            ),
+        ] {
+            let parsed: AuthScheme = serde_json::from_value(raw.clone()).unwrap();
+            assert_eq!(parsed, scheme, "{raw}");
+            assert_eq!(serde_json::to_value(&parsed).unwrap(), raw);
+        }
+        for wrong in [
+            json!({ "type": "basic", "username": "u" }),
+            json!({ "type": "basic", "password": 1 }),
+            json!({ "type": "basic", "username_suffix": "/token" }),
+        ] {
+            assert!(
+                serde_json::from_value::<AuthScheme>(wrong.clone()).is_err(),
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn schemes_say_how_many_keys_they_take() {
+        let oauth = AuthScheme::OAuth2 {
+            grants: vec![OAuthGrant::ClientCredentials],
+            authorization_url: None,
+            token_url: "https://x/token".into(),
+            scopes: Vec::new(),
+            pkce: false,
+            client_secret_required: false,
+            extra_auth_params: BTreeMap::new(),
+            inject: None,
+            resource: None,
+            registration_url: None,
+            issuer: None,
+        };
+        let header = |second: Option<HeaderKey>| AuthScheme::Header {
+            name: "X-Key".into(),
+            prefix: String::new(),
+            second,
+        };
+        let second = HeaderKey {
+            name: "X-App".into(),
+            prefix: String::new(),
+        };
+        let basic = |password: Option<&str>| AuthScheme::Basic {
+            password: password.map(str::to_owned),
+            username_suffix: None,
+        };
+        let query = AuthScheme::Query {
+            param: "token".into(),
+        };
+        for (scheme, key, two) in [
+            (oauth, false, false),
+            (header(None), true, false),
+            (header(Some(second)), true, true),
+            (AuthScheme::Bearer, true, false),
+            (query, true, false),
+            (basic(None), true, true),
+            (basic(Some("X")), true, false),
+            (basic(Some("")), true, false),
+        ] {
+            assert_eq!(scheme.takes_key(), key, "{scheme:?}");
+            assert_eq!(scheme.takes_two_keys(), two, "{scheme:?}");
+        }
     }
 
     #[test]
