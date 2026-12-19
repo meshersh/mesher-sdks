@@ -3,6 +3,29 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
+## 0.8.0
+
+HTTP Basic auth, built by the host.
+
+- **mesher-manifest**:
+  - **Breaking:** `AuthScheme::Basic { password, username_suffix }`, the
+    `basic` scheme (RFC 7617). The host sends
+    `Authorization: Basic base64(username ":" password)`. Without a fixed
+    `password` the user gives a username and a password; with one (`"X"`, or
+    `""` for an empty password) only the username, such as an API key.
+    `usernameSuffix` (such as Zendesk's `/token`) is appended to the username
+    the user gives. A manifest with a `basic` scheme needs a host built on
+    this version: an older one refuses it.
+  - Rule `auth-basic` (`Rule::AuthBasic`, a new variant): a fixed password
+    is at most 64 printable ASCII characters (`BASIC_PASSWORD_MAX_LEN`), and
+    a `usernameSuffix` is 1 to 64 of them (`BASIC_USERNAME_SUFFIX_MAX_LEN`),
+    without `:`.
+  - A `basic` scheme takes a key, for `auth.keyUrl` (rule `key-url`) and
+    `remote.keyCheck` (rule `key-check`).
+  - `AuthScheme::takes_key()` (every scheme but `oauth2`) and
+    `AuthScheme::takes_two_keys()` (a `header` scheme with `second`, or a
+    `basic` scheme without a fixed password).
+
 ## 0.7.0
 
 Workflow settings and importable workflow packages.

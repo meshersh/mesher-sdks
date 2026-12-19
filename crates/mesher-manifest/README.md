@@ -74,15 +74,34 @@ together:
 ```
 
 `keyUrl` must be an `https:` URL of at most 2048 printable ASCII
-characters, and a `header`, `bearer` or `query` scheme must take the key.
-Each header name of a `header` scheme is an RFC 9110 token of at most 128
-characters, and not one the host sets (`Host`, `Content-Length`,
+characters, and a `header`, `bearer`, `query` or `basic` scheme must take
+the key. Each header name of a `header` scheme is an RFC 9110 token of at
+most 128 characters, and not one the host sets (`Host`, `Content-Length`,
 `Content-Type`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`,
 `Trailer`, `Cookie`, `Accept`, `Mcp-Session-Id`, `Mcp-Protocol-Version`,
 `Last-Event-ID`). A prefix is at most 32 printable ASCII characters,
 does not start with a space and does not end with a letter or digit
 (`"Bearer "`, not `"Bearer"`). The second header must differ from the
 first, ignoring case.
+
+A service that takes only HTTP Basic (RFC 7617) uses a `basic` scheme. The
+host builds `Authorization: Basic base64(username ":" password)` from the
+user's credential, because a connector never sees the secret:
+
+| Scheme | The user gives | For |
+|---|---|---|
+| `{ "type": "basic" }` | a username and a password (two keys, like a `header` scheme with `second`) | Aircall (`api_id` : `api_token`) |
+| `{ "type": "basic", "password": "X" }` | only the username, such as an API key; the password is fixed | Freshdesk (`api_key` : `X`) |
+| `{ "type": "basic", "password": "" }` | only the username; the password is empty | Geckoboard (`api_key` : empty) |
+
+`usernameSuffix` is text the host appends to the username the user gives:
+`{ "type": "basic", "usernameSuffix": "/token" }` sends Zendesk's
+`you@example.com/token` when the user types their email. A fixed `password`
+is at most 64 printable ASCII characters (it is not a secret: it is in the
+manifest), and a `usernameSuffix` is 1 to 64 of them, without `:`, which
+ends a Basic username (rule `auth-basic`). `AuthScheme::takes_two_keys()`
+tells a host which schemes take a two-key credential. The `basic` scheme is
+new in 0.8.0: a host built on an older `mesher-manifest` refuses it.
 
 Some remote MCP servers list their tools for any key and refuse a wrong one
 only when a tool is called. Their `remote` block can name a read-only tool
@@ -98,8 +117,8 @@ is refused there rather than at the first call:
 
 `tool` is the tool's name on the server: 1 to 128 ASCII letters, digits,
 `_`, `-` or `.`, as MCP recommends. `arguments` is an object of at most 4096
-bytes as JSON, empty when left out. A `header`, `bearer` or `query` scheme
-must take the key it checks.
+bytes as JSON, empty when left out. A `header`, `bearer`, `query` or `basic`
+scheme must take the key it checks.
 
 A workflow may declare **settings**: `workflow.settings` is a JSON Schema
 (2020-12, `"type": "object"`, at most 32 KiB as JSON, `default`s allowed) of

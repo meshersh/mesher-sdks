@@ -646,6 +646,88 @@ fn rules_table() {
             vec![(Rule::AuthHeader, "/auth/schemes/0/second/prefix")],
         ),
         (
+            "basic schemes the host can send",
+            vec![(
+                "/auth/schemes",
+                json!([
+                    { "type": "basic" },
+                    { "type": "basic", "password": "X" },
+                    { "type": "basic", "password": "" },
+                    { "type": "basic", "password": " :~".repeat(BASIC_PASSWORD_MAX_LEN / 3) },
+                    { "type": "basic", "usernameSuffix": "/token" },
+                    { "type": "basic", "usernameSuffix": "~".repeat(BASIC_USERNAME_SUFFIX_MAX_LEN) },
+                ]),
+            )],
+            vec![],
+        ),
+        (
+            "a basic password one too long",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "password": "x".repeat(BASIC_PASSWORD_MAX_LEN + 1) }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/0/password")],
+        ),
+        (
+            "a basic password with a control character",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "bearer" }, { "type": "basic", "password": "x\n" }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/1/password")],
+        ),
+        (
+            "a basic password that is not ASCII",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "password": "é" }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/0/password")],
+        ),
+        (
+            "an empty basic username suffix",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "usernameSuffix": "" }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/0/usernameSuffix")],
+        ),
+        (
+            "a basic username suffix one too long",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "usernameSuffix": "x".repeat(BASIC_USERNAME_SUFFIX_MAX_LEN + 1) }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/0/usernameSuffix")],
+        ),
+        (
+            "a basic username suffix with a tab",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "usernameSuffix": "/to\tken" }]),
+            )],
+            vec![(Rule::AuthBasic, "/auth/schemes/0/usernameSuffix")],
+        ),
+        (
+            "a basic username suffix with a colon",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "password": "\u{7f}", "usernameSuffix": "a:b" }]),
+            )],
+            vec![
+                (Rule::AuthBasic, "/auth/schemes/0/password"),
+                (Rule::AuthBasic, "/auth/schemes/0/usernameSuffix"),
+            ],
+        ),
+        (
+            "basic fields of the wrong type are left to the schema",
+            vec![(
+                "/auth/schemes",
+                json!([{ "type": "basic", "password": 1, "usernameSuffix": null }]),
+            )],
+            vec![],
+        ),
+        (
             "duplicate scope, bare or described",
             vec![(
                 "/auth/schemes",
@@ -995,6 +1077,21 @@ fn rules_table() {
                         "keyCheck": { "tool": "t", "arguments": { "a": "x".repeat(KEY_CHECK_ARGUMENTS_MAX_LEN - 7) } } }),
             )],
             vec![(Rule::KeyCheck, "/remote/keyCheck/arguments")],
+        ),
+        (
+            "a key check and a key URL for a basic scheme",
+            vec![
+                ("/auth/keyUrl", json!("https://example.com/keys")),
+                (
+                    "/auth/schemes",
+                    json!([{ "type": "basic", "password": "X" }]),
+                ),
+                (
+                    "/remote",
+                    json!({ "url": "https://example.com/mcp", "keyCheck": { "tool": "t" } }),
+                ),
+            ],
+            vec![],
         ),
         (
             "a key check with no scheme taking a key",

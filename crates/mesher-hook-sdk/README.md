@@ -8,7 +8,7 @@ it for mesher's workflows to read and, optionally, a key against duplicates.
 
 ```toml
 [dependencies]
-mesher-hook-sdk = "0.7"
+mesher-hook-sdk = "0.8"
 ```
 
 ```rust,no_run

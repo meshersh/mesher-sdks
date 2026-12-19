@@ -56,6 +56,10 @@ pub enum Rule {
     /// sets, or its prefix is not printable ASCII, starts with a space or
     /// ends with a letter or digit.
     AuthHeader,
+    /// A `basic` scheme's fixed password is not at most 64 printable ASCII
+    /// characters, or its `usernameSuffix` is not 1 to 64 of them or holds
+    /// `:`.
+    AuthBasic,
     /// A remote connector asks for `permissions.fs`, which only a component
     /// can use.
     RemoteFs,
@@ -103,6 +107,7 @@ impl fmt::Display for Rule {
             Self::KeyUrl => "key-url",
             Self::KeyCheck => "key-check",
             Self::AuthHeader => "auth-header",
+            Self::AuthBasic => "auth-basic",
             Self::RemoteFs => "remote-fs",
             Self::RemoteCommands => "remote-commands",
             Self::CommandsNeedFs => "commands-need-fs",
@@ -213,6 +218,7 @@ mod tests {
             (Rule::KeyUrl, "key-url"),
             (Rule::KeyCheck, "key-check"),
             (Rule::AuthHeader, "auth-header"),
+            (Rule::AuthBasic, "auth-basic"),
             (Rule::RemoteFs, "remote-fs"),
             (Rule::RemoteCommands, "remote-commands"),
             (Rule::CommandsNeedFs, "commands-need-fs"),
