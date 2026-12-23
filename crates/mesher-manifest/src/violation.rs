@@ -66,11 +66,15 @@ pub enum Rule {
     /// A remote connector asks for `permissions.commands`, which only a
     /// component can use.
     RemoteCommands,
+    /// A remote connector asks for `permissions.kv`, which only a component
+    /// can use.
+    RemoteKv,
     /// `permissions.commands` without `permissions.fs` `readwrite`: a
     /// machine tool works in the connector's own directory.
     CommandsNeedFs,
     /// A workflow asks for something only a connector has: tools, auth,
-    /// inputs, a remote server, network, files or machine tools.
+    /// inputs, a remote server, network, files, machine tools or the
+    /// key-value store.
     WorkflowShape,
     /// A workflow's steps do not make a graph: an undeclared start or
     /// target, a repeated or badly named step, or one nothing leads to.
@@ -110,6 +114,7 @@ impl fmt::Display for Rule {
             Self::AuthBasic => "auth-basic",
             Self::RemoteFs => "remote-fs",
             Self::RemoteCommands => "remote-commands",
+            Self::RemoteKv => "remote-kv",
             Self::CommandsNeedFs => "commands-need-fs",
             Self::WorkflowShape => "workflow-shape",
             Self::WorkflowGraph => "workflow-graph",
@@ -221,6 +226,7 @@ mod tests {
             (Rule::AuthBasic, "auth-basic"),
             (Rule::RemoteFs, "remote-fs"),
             (Rule::RemoteCommands, "remote-commands"),
+            (Rule::RemoteKv, "remote-kv"),
             (Rule::CommandsNeedFs, "commands-need-fs"),
             (Rule::WorkflowShape, "workflow-shape"),
             (Rule::WorkflowGraph, "workflow-graph"),

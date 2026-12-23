@@ -1239,6 +1239,19 @@ fn rules_table() {
             vec![(Rule::RemoteCommands, "/permissions/commands")],
         ),
         (
+            "component using the key-value store",
+            vec![("/permissions/kv", json!(true))],
+            vec![],
+        ),
+        (
+            "remote using the key-value store",
+            vec![
+                ("/permissions/kv", json!(true)),
+                ("/remote", json!({ "url": "https://example.com/mcp" })),
+            ],
+            vec![(Rule::RemoteKv, "/permissions/kv")],
+        ),
+        (
             "remote not a URL",
             vec![("/remote", json!({ "url": "mcp.example.com" }))],
             vec![(Rule::RemoteUrl, "/remote/url")],
@@ -1624,17 +1637,21 @@ fn a_workflow_has_nothing_only_a_connector_has() {
     set(
         &mut manifest,
         "/permissions",
-        json!({"http": {"allow": ["https://example.com"]}, "fs": {"access": "read"}, "commands": [{"name": "git", "kind": "cli"}]}),
+        json!({"http": {"allow": ["https://example.com"]}, "fs": {"access": "read"}, "commands": [{"name": "git", "kind": "cli"}], "kv": true}),
     );
     let found: Vec<_> = violations_of(&manifest, &FakeSchemas::default())
         .into_iter()
         .filter(|(rule, _)| *rule == Rule::WorkflowShape)
         .collect();
-    assert_eq!(found.len(), 7, "{found:?}");
+    assert_eq!(found.len(), 8, "{found:?}");
     // Empty lists are the same as none.
     let mut empty = workflow_manifest();
     set(&mut empty, "/tools", json!([]));
-    set(&mut empty, "/permissions", json!({"commands": []}));
+    set(
+        &mut empty,
+        "/permissions",
+        json!({"commands": [], "kv": false}),
+    );
     assert_eq!(violations_of(&empty, &FakeSchemas::default()).len(), 0);
 }
 

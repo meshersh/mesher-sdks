@@ -707,6 +707,11 @@ pub struct Permissions {
     /// them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub commands: Vec<CommandPermission>,
+    /// Whether it may use the key-value store of the calling profile, which
+    /// every connector of the profile that asks for it shares. It needs no
+    /// [`Grant`].
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub kv: bool,
 }
 
 impl Permissions {
@@ -966,6 +971,16 @@ mod tests {
         assert_eq!(Grant::parse("fs"), Some(Grant::Fs));
         assert_eq!(Grant::parse("http"), None);
         assert_eq!(Grant::Fs.to_string(), "fs");
+    }
+
+    #[test]
+    fn the_key_value_store_is_asked_for_and_needs_no_acknowledgement() {
+        let asked: Permissions = serde_json::from_value(json!({ "kv": true })).unwrap();
+        assert!(asked.kv && !Permissions::default().kv);
+        assert_eq!(asked.grants(), []);
+        assert_eq!(serde_json::to_value(&asked).unwrap(), json!({ "kv": true }));
+        let none = serde_json::to_value(Permissions::default()).unwrap();
+        assert_eq!(none, json!({}));
     }
 
     #[test]
