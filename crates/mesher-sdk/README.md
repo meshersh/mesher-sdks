@@ -6,7 +6,7 @@ server and as a command-line app.
 
 ```toml
 [dependencies]
-mesher-sdk = "0.8"
+mesher-sdk = "0.9"
 ```
 
 A connector implements `Connector`, exports it with `export_connector!` and
@@ -34,6 +34,23 @@ mesher_sdk::export_connector!(Hello);
 Build it with `cargo build --target wasm32-wasip2 --release`. Everything but
 the raw WIT bindings also builds for the host, so connector logic can be
 unit-tested with `cargo test`.
+
+A connector whose manifest has `"permissions": { "kv": true }` can keep small
+values between calls, for the calling profile, with `mesher_sdk::kv`:
+
+```rust,ignore
+use std::time::Duration;
+use mesher_sdk::kv;
+
+let last = kv::get_text("github/last-issue")?;
+kv::put("github/last-issue", "4127", None)?;
+kv::put("weather/berlin", "4 C", Some(Duration::from_secs(3600)))?;
+kv::del("github/last-issue")?;
+```
+
+Every connector of the profile that asks for it shares the keys, and values
+are not encrypted: keep no passwords or tokens there. It is new in 0.9.0 and
+needs a mesher host with the key-value store for connectors.
 
 A workflow reads its settings, the object its manifest's
 `workflow.settings` describes, from the run: `step.settings_as::<T>()` or

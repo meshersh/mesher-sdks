@@ -3,6 +3,22 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
+## 0.9.0
+
+The key-value store of a profile, for any connector.
+
+- **mesher-sdk**: the module `kv`: `get`, `get_text`, `put` with an optional
+  time to live, and `del`, on the store of the calling profile. Every
+  connector of the profile that asks for it shares the keys.
+- **mesher-manifest**:
+  - **Breaking:** `Permissions::kv`, `"permissions": { "kv": true }`: the
+    connector uses that store. It needs no acknowledgement at install. A
+    manifest that asks for it needs a host built on this version: an older
+    one refuses it.
+  - Rule `remote-kv` (`Rule::RemoteKv`, a new variant): a remote connector
+    cannot ask for it. A workflow cannot either (rule `workflow-shape`): it
+    calls the built-in `kv` connector in a step.
+
 ## 0.8.0
 
 HTTP Basic auth, built by the host.

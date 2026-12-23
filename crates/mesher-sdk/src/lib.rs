@@ -30,6 +30,7 @@ pub mod content;
 pub mod host;
 pub mod http;
 pub mod internal;
+pub mod kv;
 pub mod machine;
 pub mod skills;
 mod types;

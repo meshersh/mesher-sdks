@@ -432,7 +432,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mesher-hook-sdk"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64",
  "hmac",
@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-manifest"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64",
  "jiff",
@@ -459,8 +459,9 @@ dependencies = [
 
 [[package]]
 name = "mesher-sdk"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
+ "base64",
  "mesher-manifest",
  "mesher-sdk-macros",
  "serde",
@@ -472,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-sdk-macros"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "mesher-manifest",
  "serde-saphyr",

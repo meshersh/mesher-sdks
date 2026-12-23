@@ -638,17 +638,18 @@ impl Checker<'_> {
                 );
             }
         }
-        for key in ["http", "fs", "commands"] {
+        for key in ["http", "fs", "commands", "kv"] {
             let used = match root.get("permissions").and_then(|p| p.get(key)) {
                 Some(Value::Array(items)) => !items.is_empty(),
+                None | Some(Value::Bool(false)) => false,
                 Some(_) => true,
-                None => false,
             };
             if used {
                 self.push(
                     format!("/permissions/{key}"),
                     Rule::WorkflowShape,
-                    "a workflow only handles results: it has no network, files or machine tools",
+                    "a workflow only handles results: it has no network, files, machine tools or \
+                     key-value store of its own",
                 );
             }
         }
@@ -694,6 +695,11 @@ impl Checker<'_> {
                 Rule::RemoteCommands,
                 message,
             );
+        }
+        let kv = root.get("permissions").and_then(|p| p.get("kv"));
+        if kv == Some(&Value::Bool(true)) {
+            let message = "a remote MCP server cannot use the host's key-value store".to_owned();
+            self.push("/permissions/kv".to_owned(), Rule::RemoteKv, message);
         }
         if let Some(check) = root.get("remote").and_then(|remote| remote.get("keyCheck")) {
             self.key_check(root, check);
