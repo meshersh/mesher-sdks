@@ -10,7 +10,7 @@ intakes in Rust, and the WIT interface a connector implements.
 | [`crates/mesher-manifest`](crates/mesher-manifest) | The manifest rules. The host runs the same ones, so a manifest that compiles is one the host accepts. |
 | [`crates/mesher-intake-sdk`](crates/mesher-intake-sdk) | Write webhook intakes: WASI preview1 commands that mesher.sh runs. |
 | [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Deprecated, the older name of `mesher-intake-sdk`: re-exports it, so existing hooks keep compiling. |
-| [`hooks/generic`](hooks/generic) | The `generic` intake, built into every mesher.sh: for any sender that can add a header but not sign. It checks a shared token and passes the body on. The intakes for a service (GitHub, Jira, Sentry and more) live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
+| [`hooks/generic`](hooks/generic) | The `generic` intake, built into every mesher.sh: for any sender that can add a header but not sign. It checks a shared token and passes the body on. The intakes for a service (GitHub, Jira, Sentry and more) live in [meshersh/mesher-intakes](https://github.com/meshersh/mesher-intakes). |
 | [`crates/mesher-sdk/wit`](crates/mesher-sdk/wit) | `mesher:connector`, the world a connector implements, with the WASI 0.2.12 packages it uses. It ships inside `mesher-sdk`. |
 
 ## Use

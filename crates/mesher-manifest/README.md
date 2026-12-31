@@ -181,14 +181,16 @@ A trigger names the intake whose events start the workflow:
 
 ```json
 "triggers": [
-  { "intake": "github", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"] }
+  { "intake": "github", "repo": "meshersh/mesher-intakes", "events": ["ci.failed"] }
 ]
 ```
 
 `hook`, the key's older name, is accepted in place of `intake`; a trigger with
 both is refused. `PackageTrigger` still writes `hook`, and a published
-`workflow.json` should too for now: mesher servers released before `intake`
-refuse a key they do not know.
+`workflow.json` should too for now, with mesher's own intakes under their
+repository's older name, `"repo": "meshersh/mesher-hooks"`: mesher servers
+released before `intake` refuse a key they do not know and compare the
+repository's name exactly.
 
 Connector authors do not need this crate directly: `mesher-sdk`'s
 `manifest!` runs it at build time.
