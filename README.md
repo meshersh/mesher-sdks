@@ -1,25 +1,26 @@
 # mesher SDKs
 
 The crates for writing [mesher](https://mesher.sh) connectors, workflows and
-hooks in Rust, and the WIT interface a connector implements.
+intakes in Rust, and the WIT interface a connector implements.
 
 | Path | What it is |
 | --- | --- |
 | [`crates/mesher-sdk`](crates/mesher-sdk) | Guest SDK: write a connector or workflow as a `wasm32-wasip2` component. |
 | [`crates/mesher-sdk-macros`](crates/mesher-sdk-macros) | `manifest!` and `skills!`: check `manifest.json` and skills at build time and embed them in the component. |
 | [`crates/mesher-manifest`](crates/mesher-manifest) | The manifest rules. The host runs the same ones, so a manifest that compiles is one the host accepts. |
-| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Write webhook hooks: WASI preview1 commands that mesher.sh runs. |
-| [`hooks/generic`](hooks/generic) | The `generic` hook, built into every mesher.sh: for any sender that can add a header but not sign. It checks a shared token and passes the body on. The hooks for a service (GitHub, Jira, Sentry and more) live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
+| [`crates/mesher-intake-sdk`](crates/mesher-intake-sdk) | Write webhook intakes: WASI preview1 commands that mesher.sh runs. |
+| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Deprecated, the older name of `mesher-intake-sdk`: re-exports it, so existing hooks keep compiling. |
+| [`hooks/generic`](hooks/generic) | The `generic` intake, built into every mesher.sh: for any sender that can add a header but not sign. It checks a shared token and passes the body on. The intakes for a service (GitHub, Jira, Sentry and more) live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
 | [`crates/mesher-sdk/wit`](crates/mesher-sdk/wit) | `mesher:connector`, the world a connector implements, with the WASI 0.2.12 packages it uses. It ships inside `mesher-sdk`. |
 
 ## Use
 
-The four library crates are on crates.io:
+The library crates are on crates.io:
 
 ```toml
 [dependencies]
-mesher-sdk = "0.9"        # connectors and workflows
-mesher-hook-sdk = "0.9"   # webhook hooks
+mesher-sdk = "0.9"          # connectors and workflows
+mesher-intake-sdk = "0.9"   # webhook intakes
 ```
 
 `mesher-sdk-macros` and `mesher-manifest` come with `mesher-sdk`. To build

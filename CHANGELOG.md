@@ -3,6 +3,25 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
+## 0.9.1
+
+Hooks are now called intakes. Nothing built on 0.9.0 has to change.
+
+- **mesher-intake-sdk**: a new crate, `mesher-hook-sdk` under its new name:
+  the same types, functions and wasm interface (`ABI_VERSION` 1).
+- **mesher-hook-sdk**: deprecated. It re-exports `mesher-intake-sdk`, so an
+  existing hook compiles with no change.
+- **mesher-manifest** (the `package` feature):
+  - A trigger of a `workflow.json` names its intake in `intake`; `hook`, the
+    older key, is still read, and a trigger with both is refused
+    (`package-shape`). `PackageTrigger` keeps its field `hook` and is still
+    written with the key `hook`, which released mesher servers read.
+  - The messages say intake, and a violation points at the key the package
+    uses. The rule codes stay, `package-unknown-hook` and
+    `package-hook-event` included.
+  - `meshersh/mesher-intakes` and `meshersh/mesher-hooks` are one repository
+    where two triggers are compared.
+
 ## 0.9.0
 
 The key-value store of a profile, for any connector.

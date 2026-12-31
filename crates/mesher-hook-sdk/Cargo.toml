@@ -1,6 +1,6 @@
 [package]
 name = "mesher-hook-sdk"
-description = "Write webhook hooks in Rust: WASI preview1 commands that mesher.sh runs."
+description = "Deprecated: renamed to mesher-intake-sdk, which this crate re-exports so existing hooks keep compiling."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,9 @@ readme = "README.md"
 keywords = ["mesher", "webhook", "hooks", "wasi", "wasm"]
 categories = ["wasm", "web-programming", "development-tools"]
 
+[badges]
+maintenance = { status = "deprecated" }
+
 [lints]
 workspace = true
 
@@ -20,8 +23,7 @@ workspace = true
 targets = ["x86_64-unknown-linux-gnu"]
 
 [dependencies]
-base64.workspace = true
-hmac.workspace = true
-serde.workspace = true
+mesher-intake-sdk.workspace = true
+
+[dev-dependencies]
 serde_json.workspace = true
-sha2.workspace = true

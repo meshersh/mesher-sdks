@@ -7,7 +7,7 @@
 //!
 //! The component's `manifest.json` says *what* a workflow does. The package
 //! sits next to it and says what an import has to set up around it: the
-//! connectors it calls (or a choice between some), the hooks and events
+//! connectors it calls (or a choice between some), the intakes and events
 //! that start it, its schedules, an example of its settings and examples of
 //! its input. mesher, the workflows catalog builder and a workflows
 //! repository's CI share these checks:
@@ -16,7 +16,7 @@
 //!   only the package's own files run here: the files come through
 //!   [`PackageFiles`], and JSON Schema work through the
 //!   [`SchemaValidator`]. The rules that need the catalogs (is that
-//!   connector in that repository, does that hook write that event) go
+//!   connector in that repository, does that intake write that event) go
 //!   through the caller's [`WorkflowCatalog`]; [`NoCatalog`] skips them.
 //! - [`validate_index`] runs the index's rules.
 //!
@@ -145,7 +145,7 @@ pub struct WorkflowPackage {
     /// [`MAX_CONNECTORS`].
     #[serde(default)]
     pub connectors: Vec<PackageConnector>,
-    /// The hooks whose events start it; at most [`MAX_TRIGGERS`].
+    /// The intakes whose events start it; at most [`MAX_TRIGGERS`].
     #[serde(default)]
     pub triggers: Vec<PackageTrigger>,
     /// The schedules that start it; at most [`MAX_SCHEDULES`].
@@ -226,20 +226,68 @@ pub struct ChoiceOption {
     pub repo: String,
 }
 
-/// A hook whose events start the workflow.
+/// An intake whose events start the workflow.
+///
+/// A package names the intake in `intake`, or in `hook`, the key's older
+/// name; a trigger with both is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase", try_from = "TriggerJson")]
 pub struct PackageTrigger {
-    /// The hook's name.
+    /// The intake's name. Read from `intake` or `hook`, and still written
+    /// as `hook`: a mesher server from before `intake` refuses a key it
+    /// does not know.
+    // To write `intake` once no such server is left: rename = "intake"
+    // here. Reading goes through TriggerJson and does not change.
     pub hook: String,
     /// The repository that publishes it, `owner/name`.
     pub repo: String,
     /// The events that start a run: 1 to [`MAX_TRIGGER_EVENTS`], each one
-    /// the hook's `hook.json` declares.
+    /// the intake's `intake.json` (or `hook.json`) declares.
     pub events: Vec<String>,
     /// The import may leave it out.
     #[serde(default, skip_serializing_if = "is_false")]
     pub optional: bool,
+}
+
+/// [`PackageTrigger`] as a package has it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TriggerJson {
+    #[serde(default, deserialize_with = "present")]
+    intake: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    hook: Option<String>,
+    repo: String,
+    events: Vec<String>,
+    #[serde(default)]
+    optional: bool,
+}
+
+/// A key that is there holds a `T`: `null` is not the same as leaving it out.
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    input: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(input).map(Some)
+}
+
+impl TryFrom<TriggerJson> for PackageTrigger {
+    type Error = &'static str;
+
+    fn try_from(raw: TriggerJson) -> Result<Self, Self::Error> {
+        let hook = match (raw.intake, raw.hook) {
+            (Some(name), None) | (None, Some(name)) => name,
+            (Some(_), Some(_)) => {
+                return Err("a trigger names its intake in `intake` or in `hook`, not in both");
+            }
+            (None, None) => return Err("missing field `intake`"),
+        };
+        Ok(Self {
+            hook,
+            repo: raw.repo,
+            events: raw.events,
+            optional: raw.optional,
+        })
+    }
 }
 
 /// A schedule that starts the workflow.
@@ -352,8 +400,8 @@ pub enum PackageRule {
     Uses,
     /// More than [`MAX_TRIGGERS`] triggers.
     Triggers,
-    /// A trigger's hook is not a hook name, or two triggers name the same
-    /// hook of the same repository.
+    /// A trigger's intake is not an intake name, or two triggers name the
+    /// same intake of the same repository.
     Trigger,
     /// A trigger has no events, more than [`MAX_TRIGGER_EVENTS`], or one
     /// twice.
@@ -376,9 +424,9 @@ pub enum PackageRule {
     ExampleInput,
     /// The catalog does not list a connector in the repository named.
     UnknownConnector,
-    /// The catalog does not list a hook in the repository named.
+    /// The catalog does not list an intake in the repository named.
     UnknownHook,
-    /// A trigger's event is not one its hook declares.
+    /// A trigger's event is not one its intake declares.
     HookEvent,
     /// The index is not JSON of the index's shape, or its `manifestVersion`
     /// is not 1.
@@ -476,7 +524,7 @@ impl<F: Fn(&str) -> Option<Vec<u8>>> PackageFiles for F {
     }
 }
 
-/// What a catalog says about a connector or a hook.
+/// What a catalog says about a connector or an intake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Listing<T> {
     /// It is listed, with what the catalog knows of it.
@@ -488,15 +536,15 @@ pub enum Listing<T> {
 }
 
 /// The checks that need the catalogs, which the caller brings: mesher
-/// asks its connector and hooks catalogs, the catalog builder the ones it
+/// asks its connector and intakes catalogs, the catalog builder the ones it
 /// built in the same run.
 pub trait WorkflowCatalog {
     /// Whether the repository `repo` publishes the connector `name` (a
     /// component or a remote server).
     fn connector(&self, repo: &str, name: &str) -> Listing<()>;
 
-    /// The events the hook `hook` of the repository `repo` declares in its
-    /// `hook.json`.
+    /// The events the intake `hook` of the repository `repo` declares in its
+    /// `intake.json` (or `hook.json`).
     fn hook_events(&self, repo: &str, hook: &str) -> Listing<Vec<String>>;
 }
 
@@ -966,7 +1014,7 @@ pub fn validate_package(
             }
         }
     }
-    triggers(&mut check.found, &package, catalog);
+    triggers(&mut check.found, raw, &package, catalog);
     schedules(&mut check, &package, input);
     settings_example(&mut check, &package, workflow.as_ref());
     check.examples(&package, input);
@@ -1085,9 +1133,9 @@ fn is_choice_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_'))
 }
 
-/// Whether `name` is a hook's or an event's name: `^[a-z][a-z0-9._-]{0,63}$`
-/// (a hook's has no `.`).
-fn is_hook_name(name: &str, dots: bool) -> bool {
+/// Whether `name` is an intake's or an event's name:
+/// `^[a-z][a-z0-9._-]{0,63}$` (an intake's has no `.`).
+fn is_intake_name(name: &str, dots: bool) -> bool {
     name.len() <= 64
         && name.chars().next().is_some_and(|c| c.is_ascii_lowercase())
         && name.chars().all(|c| {
@@ -1098,8 +1146,24 @@ fn is_hook_name(name: &str, dots: bool) -> bool {
         })
 }
 
-/// The `triggers` rules, catalog ones included.
-fn triggers(found: &mut Found, package: &WorkflowPackage, catalog: &dyn WorkflowCatalog) {
+/// The repository `repo` by the name comparisons use: mesher's intakes are
+/// at `meshersh/mesher-intakes`, and were at `meshersh/mesher-hooks`.
+fn same_repo(repo: &str) -> &str {
+    if repo == "meshersh/mesher-hooks" {
+        "meshersh/mesher-intakes"
+    } else {
+        repo
+    }
+}
+
+/// The `triggers` rules, catalog ones included, of `package`, read from
+/// `raw`.
+fn triggers(
+    found: &mut Found,
+    raw: &Value,
+    package: &WorkflowPackage,
+    catalog: &dyn WorkflowCatalog,
+) {
     if package.triggers.len() > MAX_TRIGGERS {
         found.push(
             "/triggers",
@@ -1110,19 +1174,26 @@ fn triggers(found: &mut Found, package: &WorkflowPackage, catalog: &dyn Workflow
             ),
         );
     }
-    let mut hooks = BTreeSet::new();
+    let mut intakes = BTreeSet::new();
     for (index, trigger) in package.triggers.iter().enumerate() {
         let at = format!("/triggers/{index}");
-        if !is_hook_name(&trigger.hook, false) {
+        // The key the package itself uses.
+        let intake_at = pointer(&at, "intake");
+        let name_at = if raw.pointer(&intake_at).is_some() {
+            intake_at
+        } else {
+            pointer(&at, "hook")
+        };
+        if !is_intake_name(&trigger.hook, false) {
             found.push(
-                &pointer(&at, "hook"),
+                &name_at,
                 PackageRule::Trigger,
-                format!("{:?} is not a hook name", trigger.hook),
+                format!("{:?} is not an intake name", trigger.hook),
             );
         }
-        if !hooks.insert((trigger.repo.as_str(), trigger.hook.as_str())) {
+        if !intakes.insert((same_repo(&trigger.repo), trigger.hook.as_str())) {
             found.push(
-                &pointer(&at, "hook"),
+                &name_at,
                 PackageRule::Trigger,
                 format!(
                     "{} of {} is a trigger twice: list its events once",
@@ -1142,7 +1213,7 @@ fn triggers(found: &mut Found, package: &WorkflowPackage, catalog: &dyn Workflow
         let mut events = BTreeSet::new();
         for (n, event) in trigger.events.iter().enumerate() {
             let event_at = format!("{at}/events/{n}");
-            if !is_hook_name(event, true) {
+            if !is_intake_name(event, true) {
                 found.push(
                     &event_at,
                     PackageRule::TriggerEvents,
@@ -1161,7 +1232,7 @@ fn triggers(found: &mut Found, package: &WorkflowPackage, catalog: &dyn Workflow
             Listing::NotListed => found.push(
                 &at,
                 PackageRule::UnknownHook,
-                format!("{} publishes no hook {}", trigger.repo, trigger.hook),
+                format!("{} publishes no intake {}", trigger.repo, trigger.hook),
             ),
             Listing::Listed(declared) => {
                 for (n, event) in trigger.events.iter().enumerate() {
@@ -1169,7 +1240,7 @@ fn triggers(found: &mut Found, package: &WorkflowPackage, catalog: &dyn Workflow
                         found.push(
                             &format!("{at}/events/{n}"),
                             PackageRule::HookEvent,
-                            format!("the hook {} declares no event {event}", trigger.hook),
+                            format!("the intake {} declares no event {event}", trigger.hook),
                         );
                     }
                 }

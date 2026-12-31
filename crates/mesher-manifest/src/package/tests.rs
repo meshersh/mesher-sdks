@@ -570,7 +570,7 @@ fn every_connector_the_workflow_uses_is_listed_or_built_in() {
 }
 
 #[test]
-fn triggers_name_a_hook_once_with_one_to_eight_events() {
+fn triggers_name_an_intake_once_with_one_to_eight_events() {
     let mut raw = package();
     let trigger = |hook: &str, events: Vec<String>| json!({"hook": hook, "repo": "meshersh/mesher-hooks", "events": events});
     set(
@@ -731,7 +731,7 @@ fn examples_are_json_inputs_that_fit() {
 }
 
 #[test]
-fn the_catalog_lists_the_connectors_hooks_and_events() {
+fn the_catalog_lists_the_connectors_intakes_and_events() {
     let mut raw = package();
     set(&mut raw, "/connectors/0/name", json!("gitlab"));
     set(&mut raw, "/connectors/2/options/1/name", json!("gemini"));
@@ -960,4 +960,127 @@ fn rule_codes() {
         message: "not an object".into(),
     };
     assert_eq!(root.to_string(), "/: not an object [package-shape]");
+}
+
+/// The messages of `raw`'s violations, as they print.
+fn messages(raw: &Value, catalog: &dyn WorkflowCatalog) -> Vec<String> {
+    let files = files();
+    let read = |path: &str| files.get(path).cloned();
+    validate_package(raw, &read, &Schemas, catalog)
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+fn with_trigger(trigger: Value) -> Value {
+    let mut raw = package();
+    set(&mut raw, "/triggers/0", trigger);
+    raw
+}
+
+#[test]
+fn a_trigger_names_its_intake_by_either_key_and_is_written_with_the_old_one() {
+    let old = json!({"hook": "github", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"]});
+    let new = json!({"intake": "github", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"]});
+    for raw in [&old, &new] {
+        let whole = with_trigger(raw.clone());
+        assert_eq!(check_with(&whole, &files(), &full_catalog()), []);
+        let read = WorkflowPackage::from_json(&whole).unwrap();
+        assert_eq!(read.triggers[0].hook, "github");
+        assert!(!read.triggers[0].optional);
+        // Released servers refuse `intake`.
+        assert_eq!(serde_json::to_value(&read.triggers[0]).unwrap(), old);
+    }
+    let optional = json!({"intake": "a", "repo": "b/c", "events": ["e"], "optional": true});
+    let read: PackageTrigger = serde_json::from_value(optional).unwrap();
+    assert!(read.optional);
+    assert_eq!(
+        serde_json::to_value(&read).unwrap(),
+        json!({"hook": "a", "repo": "b/c", "events": ["e"], "optional": true})
+    );
+}
+
+#[test]
+fn a_trigger_has_one_of_the_two_keys() {
+    let trigger = |keys: Value| {
+        let mut trigger = json!({"repo": "meshersh/mesher-hooks", "events": ["ci.failed"]});
+        for (key, value) in keys.as_object().unwrap() {
+            trigger[key] = value.clone();
+        }
+        messages(&with_trigger(trigger), &NoCatalog)
+    };
+    let both = "/triggers/0: a trigger names its intake in `intake` or in `hook`, not in both \
+                [package-shape]";
+    assert_eq!(
+        trigger(json!({"intake": "github", "hook": "sentry"})),
+        [both]
+    );
+    assert_eq!(
+        trigger(json!({"intake": "github", "hook": "github"})),
+        [both]
+    );
+    assert_eq!(
+        trigger(json!({})),
+        ["/triggers/0: missing field `intake` [package-shape]"]
+    );
+    // `null` is a wrong value, not a key left out.
+    for (keys, at) in [
+        (json!({"intake": "github", "hook": null}), "hook"),
+        (json!({"intake": null, "hook": "github"}), "intake"),
+    ] {
+        assert_eq!(
+            trigger(keys),
+            [format!(
+                "/triggers/0/{at}: invalid type: null, expected a string [package-shape]"
+            )]
+        );
+    }
+    let unknown = trigger(json!({"intake": "github", "name": "x"}));
+    assert_eq!(unknown.len(), 1);
+    assert!(unknown[0].contains("unknown field `name`"), "{unknown:?}");
+}
+
+#[test]
+fn a_trigger_violation_says_intake_at_the_key_the_package_uses() {
+    for key in ["intake", "hook"] {
+        let raw = with_trigger(
+            json!({key: "Sentry", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"]}),
+        );
+        assert_eq!(
+            messages(&raw, &full_catalog()),
+            [
+                format!("/triggers/0/{key}: \"Sentry\" is not an intake name [package-trigger]"),
+                "/triggers/0: meshersh/mesher-hooks publishes no intake Sentry \
+                 [package-unknown-hook]"
+                    .to_owned(),
+            ]
+        );
+    }
+    let raw = with_trigger(
+        json!({"intake": "github", "repo": "meshersh/mesher-hooks", "events": ["push"]}),
+    );
+    assert_eq!(
+        messages(&raw, &full_catalog()),
+        ["/triggers/0/events/0: the intake github declares no event push [package-hook-event]"]
+    );
+}
+
+#[test]
+fn mesher_s_intakes_are_one_repository_by_either_name() {
+    let mut raw = package();
+    let trigger =
+        |key: &str, repo: &str| json!({key: "github", "repo": repo, "events": ["ci.failed"]});
+    set(
+        &mut raw,
+        "/triggers",
+        json!([
+            trigger("hook", "meshersh/mesher-hooks"),
+            trigger("intake", "meshersh/mesher-intakes"),
+            trigger("intake", "someone/intakes"),
+        ]),
+    );
+    assert_eq!(
+        check(&raw),
+        [violation(PackageRule::Trigger, "/triggers/1/intake")]
+    );
 }

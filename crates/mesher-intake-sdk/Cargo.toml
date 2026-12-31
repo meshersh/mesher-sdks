@@ -1,0 +1,27 @@
+[package]
+name = "mesher-intake-sdk"
+description = "Write webhook intakes in Rust: WASI preview1 commands that mesher.sh runs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/mesher-intake-sdk"
+readme = "README.md"
+keywords = ["mesher", "webhook", "intakes", "wasi", "wasm"]
+categories = ["wasm", "web-programming", "development-tools"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+# Host code only: the target builds everything the crate documents.
+targets = ["x86_64-unknown-linux-gnu"]
+
+[dependencies]
+base64.workspace = true
+hmac.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

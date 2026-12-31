@@ -19,7 +19,7 @@ on your first one a bot asks you to sign it, which you do by commenting
 You sign once, for every repository in the
 [meshersh](https://github.com/meshersh) organization.
 
-Building a **connector, workflow or hook** with these SDKs is not a
+Building a **connector, workflow or intake** with these SDKs is not a
 contribution to this repository and needs nothing from us: no permission, no
 review and no registry. Publish it from your own repository, as the
 [mesher README](https://github.com/meshersh/mesher#publishing-a-connector)
@@ -54,7 +54,8 @@ and why; the issue still stays useful as a record of something we considered.
 ## Releasing
 
 The library crates (`mesher-manifest`, `mesher-sdk-macros`, `mesher-sdk`,
-`mesher-hook-sdk`) share one version, `workspace.package.version` in
+`mesher-intake-sdk`, and `mesher-hook-sdk`, its deprecated older name) share one
+version, `workspace.package.version` in
 `Cargo.toml`, and go to crates.io together. `hooks/generic` is a binary
 mesher.sh embeds, with a version of its own, and is never published
 (`publish = false`).
@@ -65,7 +66,7 @@ To release:
    `[workspace.dependencies]` to the same value (crates.io drops the path and
    keeps the version), run `cargo check` so `Cargo.lock` follows, and merge it.
 2. Tag the merge commit `v<version>` and push the tag:
-   `git tag v0.9.0 && git push origin v0.9.0`.
+   `git tag v0.9.1 && git push origin v0.9.1`.
 
 `.github/workflows/release.yml` runs on the tag: `scripts/ci.sh package`, then
 [`rust-lang/crates-io-auth-action`](https://github.com/rust-lang/crates-io-auth-action)

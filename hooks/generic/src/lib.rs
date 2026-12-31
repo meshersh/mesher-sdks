@@ -2,14 +2,14 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-//! The generic hook: for a sender that can add a header, not sign. It
+//! The generic intake: for a sender that can add a header, not sign. It
 //! takes a request that carries the registration's shared token, in
 //! `Authorization: Bearer <token>` or in the header the registration names,
 //! and passes its body on as one `received` event: as JSON when it is JSON,
 //! else as text. A sender's `Idempotency-Key` or `X-Request-Id` keeps a
 //! request sent twice from firing twice.
 
-use mesher_hook_sdk::{EventOut, HandleInput, Input, Manifest, Output, equal, svg_icon};
+use mesher_intake_sdk::{EventOut, HandleInput, Input, Manifest, Output, equal, svg_icon};
 
 /// The event every accepted request becomes.
 pub const RECEIVED: &str = "received";
@@ -20,7 +20,7 @@ const ID_HEADERS: [&str; 2] = ["idempotency-key", "x-request-id"];
 /// The most bytes of a key against duplicates.
 const MAX_KEY: usize = 255;
 
-/// What the hook is.
+/// What the intake is.
 #[must_use]
 pub fn manifest() -> Manifest {
     Manifest::new("generic", env!("CARGO_PKG_VERSION"))
