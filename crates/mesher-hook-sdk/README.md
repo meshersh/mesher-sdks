@@ -38,7 +38,8 @@ Build it with `cargo build --target wasm32-wasip1 --release`. A hook cannot
 reach the network, the files or the environment; it has the clock,
 randomness, 32 MiB of memory and 250 ms.
 [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks) has the
-hooks built on it, `generic` (the one mesher.sh embeds) included.
+hooks built on it; `generic`, the one mesher.sh embeds, is
+[beside this crate](https://github.com/meshersh/mesher-sdks/tree/main/hooks/generic).
 
 Some vendors check a URL with a challenge before sending events to it, and
 want the answer at once. A hook declares how to answer it, and the host
