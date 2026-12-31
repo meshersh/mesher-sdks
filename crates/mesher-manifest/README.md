@@ -171,11 +171,24 @@ triggers of 1 to 8 events, 8 schedules, 8 examples, 2 to 8 options to a
 choice), the cron syntax and IANA time zones of the schedules, the paths
 (relative, no `..`), a README of at most 64 KiB and the icon. The rules that
 need the catalogs go through the caller's `WorkflowCatalog`: whether a
-repository publishes a connector, and which events a hook declares.
+repository publishes a connector, and which events an intake declares.
 `NoCatalog` skips them. Each rule has its own code, `package-*` or
 `index-*`. The JSON Schemas are `mesher-workflow.schema.json` and
 `mesher-workflows.schema.json`, beside the manifest's in
 [meshersh/mesher](https://github.com/meshersh/mesher/tree/main/schemas).
+
+A trigger names the intake whose events start the workflow:
+
+```json
+"triggers": [
+  { "intake": "github", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"] }
+]
+```
+
+`hook`, the key's older name, is accepted in place of `intake`; a trigger with
+both is refused. `PackageTrigger` still writes `hook`, and a published
+`workflow.json` should too for now: mesher servers released before `intake`
+refuse a key they do not know.
 
 Connector authors do not need this crate directly: `mesher-sdk`'s
 `manifest!` runs it at build time.

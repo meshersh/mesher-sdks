@@ -2,7 +2,7 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-//! The hook as a host runs it: a command answering on stdout.
+//! The intake as a host runs it: a command answering on stdout.
 
 use std::process::Command;
 

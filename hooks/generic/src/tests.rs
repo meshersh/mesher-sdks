@@ -2,7 +2,7 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-use mesher_hook_sdk::Request;
+use mesher_intake_sdk::Request;
 use serde_json::{Map, Value, json};
 
 use super::*;

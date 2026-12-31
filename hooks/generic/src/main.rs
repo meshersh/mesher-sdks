@@ -2,10 +2,10 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-//! The generic hook, as the command a host runs.
+//! The generic intake, as the command a host runs.
 
 fn main() {
-    std::process::exit(mesher_hook_sdk::run(
+    std::process::exit(mesher_intake_sdk::run(
         &mesher_hook_generic::manifest(),
         mesher_hook_generic::handle,
     ));

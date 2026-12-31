@@ -32,7 +32,7 @@ job_fmt() {
 job_clippy() {
   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
   cargo clippy --locked -p mesher-sdk --target wasm32-wasip2 -- -D warnings
-  cargo clippy --locked -p mesher-hook-sdk -p mesher-hook-generic --target wasm32-wasip1 -- -D warnings
+  cargo clippy --locked -p mesher-intake-sdk -p mesher-hook-sdk -p mesher-hook-generic --target wasm32-wasip1 -- -D warnings
 }
 
 job_test() {
@@ -47,10 +47,12 @@ job_doc() {
 
 # What crates.io gets: each crate packaged on its own (a file outside its
 # directory is not in the package) and built from the package on the target
-# it is for. The connector SDK's WIT is read only on wasm32.
+# it is for. The connector SDK's WIT is read only on wasm32. mesher-hook-sdk
+# depends on mesher-intake-sdk, so the two are packaged together: the version
+# they share need not be on crates.io yet.
 job_package() {
   cargo package --locked -p mesher-manifest -p mesher-sdk-macros -p mesher-sdk --target wasm32-wasip2
-  cargo package --locked -p mesher-hook-sdk --target wasm32-wasip1
+  cargo package --locked -p mesher-intake-sdk -p mesher-hook-sdk --target wasm32-wasip1
 }
 
 job_deny() {

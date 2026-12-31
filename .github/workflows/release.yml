@@ -5,10 +5,11 @@
 name: Release
 
 # A v* tag publishes the library crates (mesher-manifest, mesher-sdk-macros,
-# mesher-sdk, mesher-hook-sdk) to crates.io with trusted publishing: GitHub's
-# OIDC token is exchanged for a crates.io token that lives 30 minutes, so no
-# API token is stored here. Each crate trusts this repository and this
-# workflow file in its crates.io settings (CONTRIBUTING.md#releasing).
+# mesher-sdk, mesher-intake-sdk and the deprecated mesher-hook-sdk) to
+# crates.io, in dependency order, with trusted publishing: GitHub's OIDC
+# token is exchanged for a crates.io token that lives 30 minutes, so no API
+# token is stored here. Each crate trusts this repository and this workflow
+# file in its crates.io settings (CONTRIBUTING.md#releasing).
 #
 # crates.io sets up trusted publishing only on a crate that exists, so the
 # first release of a new crate uses the repository secret

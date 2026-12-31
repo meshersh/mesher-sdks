@@ -79,7 +79,7 @@ fn an_event_is_its_name_payload_and_key() {
         serde_json::to_value(&event).unwrap(),
         json!({ "name": "e", "dedupKey": "k", "payload": { "n": 1 } })
     );
-    // A `subject` from a hook written for another host is ignored.
+    // A `subject` from an intake written for another host is ignored.
     let read: EventOut =
         serde_json::from_value(json!({ "name": "e", "subject": "Title" })).unwrap();
     assert_eq!(read, EventOut::new("e", Value::Null));
@@ -100,7 +100,7 @@ fn input(request: &Value) -> HandleInput {
 fn a_request_reads_its_headers_query_and_body() {
     let input = input(&json!({
         "method": "POST",
-        "path": "/hooks/in/x",
+        "path": "/intakes/in/x",
         "query": { "a": ["1", "2"], "none": [] },
         "headers": { "x-token": ["s3cret"] },
         "body": "eyJvayI6dHJ1ZX0="
@@ -158,7 +158,7 @@ fn outputs_say_what_became_of_a_request() {
 }
 
 fn args(command: &str) -> Vec<String> {
-    vec!["hook".into(), command.into()]
+    vec!["intake".into(), command.into()]
 }
 
 fn handle(input: &HandleInput) -> Output {
@@ -277,7 +277,7 @@ fn dispatch_fails_when_stdio_does() {
 
 #[test]
 fn run_reads_the_process_arguments() {
-    // The test binary is not run as `hook manifest`: it is told how to be.
+    // The test binary is not run as `intake manifest`: it is told how to be.
     assert_eq!(run(&manifest(), handle), 2);
 }
 

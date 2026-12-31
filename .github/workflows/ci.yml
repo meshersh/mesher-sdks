@@ -33,8 +33,8 @@ jobs:
       - run: rustup toolchain install
       - run: scripts/ci.sh notice fmt
 
-  # The host, wasm32-wasip2 (mesher-sdk) and wasm32-wasip1 (mesher-hook-sdk
-  # and the generic hook).
+  # The host, wasm32-wasip2 (mesher-sdk) and wasm32-wasip1
+  # (mesher-intake-sdk, mesher-hook-sdk and the generic intake).
   clippy:
     runs-on: ubuntu-24.04
     steps:
