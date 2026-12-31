@@ -37,7 +37,7 @@ fn main() {
 Build it with `cargo build --target wasm32-wasip1 --release`. An intake cannot
 reach the network, the files or the environment; it has the clock,
 randomness, 32 MiB of memory and 250 ms.
-[meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks) has
+[meshersh/mesher-intakes](https://github.com/meshersh/mesher-intakes) has
 mesher's own intakes; `generic`, the one mesher.sh embeds, is
 [beside this crate](https://github.com/meshersh/mesher-sdks/tree/main/hooks/generic).
 
