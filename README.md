@@ -8,7 +8,8 @@ hooks in Rust, and the WIT interface a connector implements.
 | [`crates/mesher-sdk`](crates/mesher-sdk) | Guest SDK: write a connector or workflow as a `wasm32-wasip2` component. |
 | [`crates/mesher-sdk-macros`](crates/mesher-sdk-macros) | `manifest!` and `skills!`: check `manifest.json` and skills at build time and embed them in the component. |
 | [`crates/mesher-manifest`](crates/mesher-manifest) | The manifest rules. The host runs the same ones, so a manifest that compiles is one the host accepts. |
-| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Write webhook hooks: WASI preview1 commands that mesher.sh runs. The hooks themselves, the `generic` one mesher.sh embeds included, live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
+| [`crates/mesher-hook-sdk`](crates/mesher-hook-sdk) | Write webhook hooks: WASI preview1 commands that mesher.sh runs. |
+| [`hooks/generic`](hooks/generic) | The `generic` hook, built into every mesher.sh: for any sender that can add a header but not sign. It checks a shared token and passes the body on. The hooks for a service (GitHub, Jira, Sentry and more) live in [meshersh/mesher-hooks](https://github.com/meshersh/mesher-hooks). |
 | [`crates/mesher-sdk/wit`](crates/mesher-sdk/wit) | `mesher:connector`, the world a connector implements, with the WASI 0.2.12 packages it uses. It ships inside `mesher-sdk`. |
 
 ## Use

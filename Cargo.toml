@@ -5,6 +5,7 @@ members = [
     "crates/mesher-sdk",
     "crates/mesher-sdk-macros",
     "crates/mesher-hook-sdk",
+    "hooks/generic",
 ]
 
 [workspace.package]

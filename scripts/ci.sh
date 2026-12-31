@@ -32,7 +32,7 @@ job_fmt() {
 job_clippy() {
   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
   cargo clippy --locked -p mesher-sdk --target wasm32-wasip2 -- -D warnings
-  cargo clippy --locked -p mesher-hook-sdk --target wasm32-wasip1 -- -D warnings
+  cargo clippy --locked -p mesher-hook-sdk -p mesher-hook-generic --target wasm32-wasip1 -- -D warnings
 }
 
 job_test() {

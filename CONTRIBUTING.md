@@ -55,7 +55,9 @@ and why; the issue still stays useful as a record of something we considered.
 
 The library crates (`mesher-manifest`, `mesher-sdk-macros`, `mesher-sdk`,
 `mesher-hook-sdk`) share one version, `workspace.package.version` in
-`Cargo.toml`, and go to crates.io together.
+`Cargo.toml`, and go to crates.io together. `hooks/generic` is a binary
+mesher.sh embeds, with a version of its own, and is never published
+(`publish = false`).
 
 To release:
 
