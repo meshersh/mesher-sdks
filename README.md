@@ -45,7 +45,7 @@ from a `v*` tag: see [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
 Every source file starts with:
 
 ```rust
-// Copyright 2026 Contextual, Inc. https://mesher.sh
+// Copyright 2027 Contextual, Inc. https://mesher.sh
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 ```
