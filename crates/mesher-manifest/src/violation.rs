@@ -193,6 +193,17 @@ pub(crate) fn pointer(base: &str, token: impl fmt::Display) -> String {
     format!("{base}/{token}")
 }
 
+/// Whether `text` is a JSON pointer (RFC 6901): empty, or `/` tokens in
+/// which `~` is only `~0` or `~1`.
+#[must_use]
+pub fn is_json_pointer(text: &str) -> bool {
+    (text.is_empty() || text.starts_with('/'))
+        && text
+            .split('~')
+            .skip(1)
+            .all(|rest| rest.starts_with('0') || rest.starts_with('1'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -130,6 +130,37 @@ whose name holds `token`, `secret`, `password` or `api key` (`apiKey`,
 `workflow-settings`. Credentials belong to connectors. That name rule also
 catches `maxTokens`, so call a length setting something like `maxOutput`.
 
+A string setting whose choices only the person's own account knows, such as
+a workspace, a project or a model, names the tool that lists them in
+**`x-options`**, and a form offers what the tool answers:
+
+```json
+"workspaceId": {
+  "type": "string",
+  "x-options": {
+    "connector": "tracker",
+    "tool": "listWorkspaces",
+    "input": {},
+    "items": "/workspaces",
+    "value": "/id",
+    "label": "/name",
+    "detail": "/folder",
+    "search": "/q",
+    "missing": "A new task has no workspace to go to."
+  }
+}
+```
+
+`connector` is one of `workflow.uses`, or `{"setting": "/llm/provider"}`:
+the connector that setting names. `items` is a JSON pointer to the list in
+the answer; `value`, `label` and `detail` point into an item (an empty
+`value` is the item itself). `search` points into the input, to where the
+words of a search go. `missing` is what to tell the person while the setting
+is empty. On a map's `propertyNames`, `x-options` lists its keys. A mistake
+in it breaks rule `workflow-settings`; a host that does not know the keyword
+ignores it and shows a text field, and a value that is not in the list is
+never refused. `mesher_manifest::options` reads it.
+
 ```json
 "workflow": {
   "start": "read",

@@ -3,6 +3,13 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
+## Unreleased
+
+- **mesher-manifest**: a setting of a workflow may say which tool lists its
+  choices, in the `x-options` keyword of its schema (module `options`, rule
+  `workflow-settings`). A mesher server from before it ignores the keyword.
+  `is_json_pointer` no longer needs the `package` feature.
+
 ## 0.10.0
 
 Inputs with choices. Only code that builds an `Input` field by field has to

@@ -16,6 +16,7 @@
 mod connector_id;
 pub mod icon;
 mod manifest;
+pub mod options;
 #[cfg(feature = "package")]
 pub mod package;
 mod revision;
@@ -43,4 +44,4 @@ pub use validation::{
     KEY_CHECK_TOOL_MAX_LEN, KEY_URL_MAX_LEN, McpDef, RESERVED_TOOL_NAMES, SchemaError,
     SchemaValidator, TOOL_NAME_MAX_LEN, is_camel_case, validate,
 };
-pub use violation::{ManifestViolation, ManifestViolations, Rule};
+pub use violation::{ManifestViolation, ManifestViolations, Rule, is_json_pointer};

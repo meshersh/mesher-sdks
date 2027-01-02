@@ -34,6 +34,7 @@ use serde_json::Value;
 use serde_path_to_error::Segment;
 
 use crate::icon::check_icon;
+pub use crate::is_json_pointer;
 use crate::taxonomy::{Classification, InvalidClassification};
 use crate::violation::pointer;
 use crate::workflow::WorkflowSpec;
@@ -725,17 +726,6 @@ pub fn check_repo(repo: &str) -> Result<(), String> {
         Some((owner, name)) if owner_ok(owner) && name_ok(name) => Ok(()),
         _ => Err(format!("{repo:?} is not a repository, owner/name")),
     }
-}
-
-/// Whether `text` is a JSON pointer (RFC 6901): empty, or `/` tokens in
-/// which `~` is only `~0` or `~1`.
-#[must_use]
-pub fn is_json_pointer(text: &str) -> bool {
-    (text.is_empty() || text.starts_with('/'))
-        && text
-            .split('~')
-            .skip(1)
-            .all(|rest| rest.starts_with('0') || rest.starts_with('1'))
 }
 
 #[derive(Default)]

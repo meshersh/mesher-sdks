@@ -15,7 +15,7 @@ use crate::violation::pointer;
 use crate::workflow::WorkflowSpec;
 use crate::{
     ConnectorId, Manifest, ManifestViolation, ManifestViolations, McpRevision, Rule,
-    TOOL_IO_META_KEY,
+    TOOL_IO_META_KEY, options,
 };
 
 /// Tool names the command grammar uses as keywords (G3). Compared
@@ -722,6 +722,16 @@ impl Checker<'_> {
         }
         // A block the schema rejected is reported there.
         if let Ok(spec) = serde_json::from_value::<WorkflowSpec>(block.clone()) {
+            let settings = spec.settings.as_ref();
+            for (path, message) in
+                settings.map_or_default(|s| options::options_violations(s, &spec.uses))
+            {
+                self.push(
+                    format!("/workflow/settings{path}"),
+                    Rule::WorkflowSettings,
+                    message,
+                );
+            }
             for (path, message) in spec.violations() {
                 self.push(format!("/workflow{path}"), Rule::WorkflowGraph, message);
             }
