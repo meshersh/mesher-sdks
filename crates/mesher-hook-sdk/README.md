@@ -10,7 +10,7 @@ To move a hook to the new crate, change its dependency:
 
 ```toml
 [dependencies]
-mesher-intake-sdk = "0.9"   # was mesher-hook-sdk
+mesher-intake-sdk = "0.10"   # was mesher-hook-sdk
 ```
 
 and the crate's name in its source, `mesher_hook_sdk` to `mesher_intake_sdk`.

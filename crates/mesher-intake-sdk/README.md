@@ -8,7 +8,7 @@ it for mesher's workflows to read and, optionally, a key against duplicates.
 
 ```toml
 [dependencies]
-mesher-intake-sdk = "0.9"
+mesher-intake-sdk = "0.10"
 ```
 
 ```rust,no_run

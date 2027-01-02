@@ -1776,3 +1776,52 @@ fn only_a_connector_must_have_an_icon() {
     assert_eq!(validate(&remote, &FakeSchemas::default()), []);
     assert_eq!(validate(&workflow_manifest(), &FakeSchemas::default()), []);
 }
+
+#[test]
+fn an_input_may_offer_choices() {
+    let schemas = FakeSchemas::default();
+    let mut manifest = good();
+    let input = |more: Value| {
+        let mut input =
+            json!({ "name": "security", "type": "string", "enum": ["TLS", "STARTTLS"] });
+        for (key, value) in more.as_object().unwrap() {
+            input[key] = value.clone();
+        }
+        input
+    };
+    set(
+        &mut manifest,
+        "/inputs",
+        json!([input(json!({ "default": "TLS" }))]),
+    );
+    let read = Manifest::from_json(&manifest, &schemas).unwrap();
+    assert_eq!(read.inputs[0].choices, ["TLS", "STARTTLS"]);
+    assert_eq!(
+        serde_json::to_value(&read.inputs[0]).unwrap(),
+        manifest["inputs"][0]
+    );
+
+    let many: Vec<String> = (0..65).map(|n| n.to_string()).collect();
+    for (more, at) in [
+        (json!({ "type": "integer" }), "enum"),
+        (json!({ "secret": true }), "enum"),
+        (json!({ "enum": "TLS" }), "enum"),
+        (json!({ "enum": [] }), "enum"),
+        (json!({ "enum": many }), "enum"),
+        (json!({ "enum": ["a", 1] }), "enum"),
+        (json!({ "enum": ["a", "a"] }), "enum"),
+        (json!({ "enum": ["a", ""] }), "enum"),
+        (json!({ "enum": ["a", " b"] }), "enum"),
+        (json!({ "enum": ["a", "b\nc"] }), "enum"),
+        (json!({ "enum": ["x".repeat(129)] }), "enum"),
+        (json!({ "default": "none" }), "default"),
+        (json!({ "default": 1 }), "default"),
+    ] {
+        set(&mut manifest, "/inputs", json!([input(more.clone())]));
+        assert_eq!(
+            violations_of(&manifest, &schemas),
+            [(Rule::InputEnum, format!("/inputs/0/{at}"))],
+            "{more}"
+        );
+    }
+}

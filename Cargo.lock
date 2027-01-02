@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-hook-sdk"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "mesher-intake-sdk",
  "serde_json",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-intake-sdk"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "base64",
  "hmac",
@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-manifest"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "base64",
  "jiff",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-sdk"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "base64",
  "mesher-manifest",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "mesher-sdk-macros"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "mesher-manifest",
  "serde-saphyr",

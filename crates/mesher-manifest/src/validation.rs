@@ -165,6 +165,7 @@ pub fn validate(raw: &Value, schemas: &dyn SchemaValidator) -> Vec<ManifestViola
     }
     check.unique_names("prompts", root, "");
     check.unique_names("inputs", root, "");
+    check.choices(root);
     check.scopes(root);
     check.keys(root);
     check.http_allow(root);
@@ -172,6 +173,30 @@ pub fn validate(raw: &Value, schemas: &dyn SchemaValidator) -> Vec<ManifestViola
     check.remote(root);
     check.workflow(root);
     check.found
+}
+
+/// The most choices an input's `enum` has.
+const MAX_CHOICES: usize = 64;
+
+/// The most characters one of them has.
+const MAX_CHOICE_LEN: usize = 128;
+
+/// The values of an `enum`, if they can be offered as choices: text on one
+/// line, not blank at either end, each once.
+fn choice_names(choices: &Value) -> Option<HashSet<&str>> {
+    let choices = choices.as_array()?;
+    let fits = |name: &&str| {
+        let len = name.chars().count();
+        (1..=MAX_CHOICE_LEN).contains(&len)
+            && name.trim() == *name
+            && !name.chars().any(char::is_control)
+    };
+    let names: HashSet<&str> = (choices.iter())
+        .filter_map(Value::as_str)
+        .filter(fits)
+        .collect();
+    let all = (1..=MAX_CHOICES).contains(&choices.len()) && names.len() == choices.len();
+    all.then_some(names)
 }
 
 struct Checker<'a> {
@@ -423,6 +448,38 @@ impl Checker<'_> {
                     Rule::DuplicateName,
                     format!("{name:?} is declared twice in {key}"),
                 );
+            }
+        }
+    }
+
+    /// The choices of each input that has an `enum` are some a form can
+    /// offer, and its default is one of them.
+    fn choices(&mut self, root: &Map<String, Value>) {
+        for (path, input) in entries("", root, "inputs") {
+            let Some(choices) = input.get("enum") else {
+                continue;
+            };
+            let at = pointer(&path, "enum");
+            let plain = input.get("type").and_then(Value::as_str) == Some("string")
+                && input.get("secret").and_then(Value::as_bool) != Some(true);
+            if !plain {
+                let message = "only a string that is no secret can have an enum";
+                self.push(at, Rule::InputEnum, message);
+                continue;
+            }
+            let Some(names) = choice_names(choices) else {
+                let message = format!(
+                    "an enum is 1 to {MAX_CHOICES} different strings of 1 to {MAX_CHOICE_LEN} \
+                     characters on one line"
+                );
+                self.push(at, Rule::InputEnum, message);
+                continue;
+            };
+            if let Some(default) = input.get("default")
+                && !default.as_str().is_some_and(|name| names.contains(name))
+            {
+                let message = format!("{default} is not in the enum");
+                self.push(pointer(&path, "default"), Rule::InputEnum, message);
             }
         }
     }

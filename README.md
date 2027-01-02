@@ -19,8 +19,8 @@ The library crates are on crates.io:
 
 ```toml
 [dependencies]
-mesher-sdk = "0.9"          # connectors and workflows
-mesher-intake-sdk = "0.9"   # webhook intakes
+mesher-sdk = "0.10"         # connectors and workflows
+mesher-intake-sdk = "0.10"  # webhook intakes
 ```
 
 `mesher-sdk-macros` and `mesher-manifest` come with `mesher-sdk`. To build
