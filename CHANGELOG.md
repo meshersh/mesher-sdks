@@ -3,7 +3,10 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
-## Unreleased
+## 0.10.0
+
+Inputs with choices. Only code that builds an `Input` field by field has to
+change: it has a new public field, `choices`.
 
 - **mesher-manifest**: an input may have an `enum`, the only values its text
   may have: `{ "name": "security", "type": "string", "enum": ["TLS",

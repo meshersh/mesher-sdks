@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.9.1"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -20,9 +20,9 @@ homepage = "https://mesher.sh"
 [workspace.dependencies]
 # The version lets the crates.io copy of a dependent find these: crates.io
 # drops the path. Keep it equal to workspace.package.version.
-mesher-intake-sdk = { path = "crates/mesher-intake-sdk", version = "0.9.1" }
-mesher-manifest = { path = "crates/mesher-manifest", version = "0.9.1" }
-mesher-sdk-macros = { path = "crates/mesher-sdk-macros", version = "0.9.1" }
+mesher-intake-sdk = { path = "crates/mesher-intake-sdk", version = "0.10.0" }
+mesher-manifest = { path = "crates/mesher-manifest", version = "0.10.0" }
+mesher-sdk-macros = { path = "crates/mesher-sdk-macros", version = "0.10.0" }
 
 base64 = "0.23"
 hmac = "0.13"
