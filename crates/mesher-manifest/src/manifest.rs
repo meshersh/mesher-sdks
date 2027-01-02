@@ -673,6 +673,10 @@ pub struct Input {
     /// The value used when none is given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// The only values a string may have, in the order a form offers them;
+    /// empty when it may be any.
+    #[serde(default, rename = "enum", skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
 }
 
 /// The primitive type of an [`Input`].

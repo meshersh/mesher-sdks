@@ -3,6 +3,13 @@
 The library crates share one version (see
 [CONTRIBUTING.md](CONTRIBUTING.md#releasing)).
 
+## Unreleased
+
+- **mesher-manifest**: an input may have an `enum`, the only values its text
+  may have: `{ "name": "security", "type": "string", "enum": ["TLS",
+  "STARTTLS"] }`. Forms offer them as choices (`Input::choices`, rule
+  `input-enum`). A mesher server from before it refuses a manifest with one.
+
 ## 0.9.1
 
 Hooks are now called intakes. Nothing built on 0.9.0 has to change.

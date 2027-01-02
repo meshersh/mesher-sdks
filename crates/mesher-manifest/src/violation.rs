@@ -26,6 +26,10 @@ pub enum Rule {
     ToolNameFormat,
     /// Two entries share a name.
     DuplicateName,
+    /// An input's `enum` is on a secret or on what is no string, is not 1 to
+    /// 64 different values of 1 to 128 characters on one line, or lacks the
+    /// input's default.
+    InputEnum,
     /// A JSON Schema does not have an object root (`"type": "object"`).
     SchemaRoot,
     /// A JSON Schema declares a dialect other than 2020-12.
@@ -98,6 +102,7 @@ impl fmt::Display for Rule {
             Self::ReservedToolName => "reserved-tool-name",
             Self::ToolNameFormat => "tool-name-format",
             Self::DuplicateName => "duplicate-name",
+            Self::InputEnum => "input-enum",
             Self::SchemaRoot => "schema-root",
             Self::SchemaDialect => "schema-dialect",
             Self::RemoteRef => "remote-ref",
@@ -210,6 +215,7 @@ mod tests {
             (Rule::ReservedToolName, "reserved-tool-name"),
             (Rule::ToolNameFormat, "tool-name-format"),
             (Rule::DuplicateName, "duplicate-name"),
+            (Rule::InputEnum, "input-enum"),
             (Rule::SchemaRoot, "schema-root"),
             (Rule::SchemaDialect, "schema-dialect"),
             (Rule::RemoteRef, "remote-ref"),
