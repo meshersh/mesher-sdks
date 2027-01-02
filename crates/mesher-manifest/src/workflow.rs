@@ -10,7 +10,7 @@ use std::fmt::Write;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ConnectorId;
+use crate::{ConnectorId, options};
 
 /// The most steps a workflow may declare.
 pub const MAX_STEPS: usize = 64;
@@ -91,7 +91,7 @@ pub struct WorkflowSpec {
 
 /// Keywords whose values are data, not schemas: a property name in them is
 /// not one the settings have.
-const DATA_KEYWORDS: [&str; 4] = ["const", "enum", "examples", "default"];
+const DATA_KEYWORDS: [&str; 5] = ["const", "enum", "examples", "default", options::KEYWORD];
 
 /// Whether `name` looks like a credential's: it holds `token`, `secret`,
 /// `password` or `api key` (`apikey`, `api_key`, `api-key`), in any case.

@@ -231,7 +231,8 @@ fn a_settings_schema_without_secrets_passes() {
                 "provider": {"enum": ["anthropic", "openai"], "default": "anthropic"},
                 "model": {"type": "string"}
             }},
-            "repos": {"type": "object", "additionalProperties": {"$ref": "#/$defs/repo"}}
+            "repos": {"type": "object", "additionalProperties": {"$ref": "#/$defs/repo"}},
+            "space": {"type": "string", "x-options": {"input": {"properties": {"token": 1}}}}
         },
         "$defs": {"repo": {"type": "object", "properties": {"workspaceId": {"type": "string"}}}},
         "default": {"apiKey": "data, not a property"},

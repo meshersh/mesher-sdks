@@ -1723,6 +1723,27 @@ fn a_workflow_may_declare_settings_without_secrets() {
 }
 
 #[test]
+fn a_setting_takes_its_choices_from_a_connector_the_workflow_uses() {
+    let mut manifest = workflow_manifest();
+    set(&mut manifest, "/workflow/uses", json!(["tracker"]));
+    let source = json!({"connector": "tracker", "tool": "list", "items": "", "value": "/id"});
+    set(
+        &mut manifest,
+        "/workflow/settings",
+        json!({"type": "object", "properties": {"space": {"type": "string", "x-options": source}}}),
+    );
+    assert_eq!(violations_of(&manifest, &FakeSchemas::default()), []);
+    set(&mut manifest, "/workflow/uses", json!([]));
+    assert_eq!(
+        violations_of(&manifest, &FakeSchemas::default()),
+        [(
+            Rule::WorkflowSettings,
+            "/workflow/settings/properties/space/x-options/connector".into()
+        )]
+    );
+}
+
+#[test]
 fn workflow_settings_are_a_schema_with_an_object_root() {
     let mut manifest = workflow_manifest();
     set(
